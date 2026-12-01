@@ -65,6 +65,7 @@ export default function GalleryPhotoCard({ photo, onToggle, onOpen, locked, wate
       onClick={click}
       onDoubleClick={doubleClick}
       onTouchEnd={touchEnd}
+      onContextMenu={(event) => event.preventDefault()}
       className={`group relative cursor-pointer select-none overflow-hidden rounded-2xl bg-stone-100 shadow-sm transition duration-300 hover:shadow-xl ${photo.isSelected ? "ring-4 ring-rose-500 shadow-rose-500/15" : "hover:ring-2 hover:ring-stone-400"}`}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-stone-200">

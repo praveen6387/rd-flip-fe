@@ -185,7 +185,7 @@ function GalleryCard({ album, onDeleted }) {
     try {
       const source = album.photos?.length ? album : await getAlbum(album.id);
       await downloadLocalOriginals(source);
-      toast.success("Original photos downloaded.");
+      toast.success(source.watermark?.enabled ? "Selected photos downloaded with the watermark." : "Original photos downloaded.");
     } catch (error) {
       toast.error(error.message || "Could not download the selected photos.");
     } finally {
@@ -195,7 +195,7 @@ function GalleryCard({ album, onDeleted }) {
 
   function openWhatsApp() {
     const digits = String(album.whatsapp || album.phone || "").replace(/\D/g, "");
-    const text = encodeURIComponent(clientShareMessage({ studioName: user?.studio_name, expiry: album.selectionDeadline, link: galleryUrl, pin: album.accessCode, welcome: album.welcomeMessage }));
+    const text = encodeURIComponent(clientShareMessage({ clientName: album.clientName, studioName: user?.studio_name, expiry: album.selectionDeadline, link: galleryUrl, pin: album.accessCode, welcome: album.welcomeMessage }));
     window.open(digits ? `https://api.whatsapp.com/send?phone=${digits}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`, "_blank");
   }
 

@@ -127,7 +127,10 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
   async function startUpload() {
     if (!queue.length || disabled) return;
     const started = await onUpload(queue, active);
-    if (started === true) setQueue([]);
+    if (started === true) {
+      setQueue([]);
+      setShowAll(true);
+    }
   }
 
   function send(fileList) {
@@ -168,7 +171,7 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
     <div>
       <div className="mb-3 space-y-2 rounded-xl border border-stone-200/80 bg-stone-50 p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-stone-800"><Folder className="size-3.5 text-amber-500" />Target Folder:</span>
+          <span className="flex items-center gap-1.5 text-xs font-bold text-stone-800"><Folder className="size-3.5 text-amber-500" />Select Function:</span>
           <span className="text-[11px] text-stone-500">Active: <strong className={countOf(active) ? "text-emerald-600" : "text-amber-600"}>{active}</strong></span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

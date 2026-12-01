@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Heart, Loader2, Star, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Heart, Loader2, Star, X } from "lucide-react";
 import Watermark from "./Watermark";
 import { rotationClass } from "./rotation";
 
@@ -9,12 +9,16 @@ export default function GalleryLightbox({ photo, photos, locked, watermark, onCl
   const current = photos[index] || photo;
   const [note, setNote] = useState(current.notes || "");
   const [savingNote, setSavingNote] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [feedback, setFeedback] = useState(null);
   const lastTouch = useRef(0);
+  const drag = useRef(null);
+  const wheelAt = useRef(0);
   const frameRef = useRef(null);
   const imageRef = useRef(null);
   const [imageBox, setImageBox] = useState(null);
-  useEffect(() => { setNote(current.notes || ""); }, [current.id, current.notes]);
+  useEffect(() => { setNote(current.notes || ""); setSaveError(""); }, [current.id, current.notes]);
   useEffect(() => {
     const frame = frameRef.current;
     const image = imageRef.current;
@@ -60,10 +64,54 @@ export default function GalleryLightbox({ photo, photos, locked, watermark, onCl
     onToggle(current, next);
   }
 
-  function touchEnd(event) {
+  async function savePhoto() {
+    if (savingPhoto || !current.thumbnailUrl) return;
+    setSavingPhoto(true);
+    setSaveError("");
+    try {
+      const { downloadViewedPhoto } = await import("@/lib/photo-selection/stampWatermark");
+      await downloadViewedPhoto({ url: current.thumbnailUrl, name: current.originalFilename || "photo.jpg", watermark, rotation: current.rotation });
+    } catch (error) {
+      setSaveError(error.message || "Could not download this photo.");
+    } finally {
+      setSavingPhoto(false);
+    }
+  }
+
+  function go(step) {
+    const next = index + step;
+    if (next < 0 || next >= photos.length) return;
+    onNavigate(photos[next]);
+  }
+
+  function pointerDown(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    drag.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function wheel(event) {
+    if (Math.abs(event.deltaX) < 40 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    const now = Date.now();
+    if (now - wheelAt.current < 450) return;
+    wheelAt.current = now;
+    go(event.deltaX > 0 ? 1 : -1);
+  }
+
+  function pointerUp(event) {
+    const start = drag.current;
+    drag.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy)) {
+      lastTouch.current = 0;
+      go(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (event.pointerType === "mouse") return;
     const now = Date.now();
     if (now - lastTouch.current < 320) {
-      event.preventDefault();
       lastTouch.current = 0;
       select();
       return;
@@ -72,20 +120,26 @@ export default function GalleryLightbox({ photo, photos, locked, watermark, onCl
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-stone-950/95 text-white">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-stone-950/95 text-white" onContextMenu={(event) => event.preventDefault()}>
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
-        <p className="truncate font-mono text-sm">{current.originalFilename} · {index + 1} / {photos.length}</p>
-        <button type="button" onClick={onClose} className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label="Close"><X /></button>
+        <div className="min-w-0">
+          <p className="truncate font-mono text-sm">{current.originalFilename} · {index + 1} / {photos.length}</p>
+          {saveError ? <p className="truncate text-xs text-rose-300">{saveError}</p> : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" disabled={savingPhoto} onClick={savePhoto} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-semibold disabled:opacity-60" aria-label="Download photo">{savingPhoto ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}{savingPhoto ? "Saving…" : "Download"}</button>
+          <button type="button" onClick={onClose} className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label="Close"><X /></button>
+        </div>
       </div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-14">
-        <button type="button" disabled={index === 0} onClick={() => onNavigate(photos[index - 1])} className="absolute left-3 grid size-11 place-items-center rounded-full bg-white/10 disabled:opacity-30" aria-label="Previous"><ChevronLeft /></button>
-        <div ref={frameRef} className="relative flex h-full max-w-full items-center justify-center" onDoubleClick={select} onTouchEnd={touchEnd}>
+        <button type="button" disabled={index === 0} onClick={() => go(-1)} className="absolute left-3 z-20 grid size-11 place-items-center rounded-full bg-white/10 disabled:opacity-30" aria-label="Previous"><ChevronLeft /></button>
+        <div ref={frameRef} className="relative flex h-full max-w-full touch-pan-y items-center justify-center" onDoubleClick={select} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={() => { drag.current = null; }} onWheel={wheel}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={imageRef} src={current.thumbnailUrl} alt={current.originalFilename} draggable="false" className={`max-h-full max-w-full object-contain ${rotationClass(current.rotation)}`} />
           {imageBox ? <div className="pointer-events-none absolute overflow-hidden" style={{ left: imageBox.left, top: imageBox.top, width: imageBox.width, height: imageBox.height }}><Watermark watermark={watermark} fit="image" size={imageBox.width >= 900 ? "lg" : imageBox.width >= 480 ? "md" : "sm"} /></div> : null}
           {feedback ? <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center">{feedback === "selected" ? <div className="selection-heart-pop grid size-20 place-items-center rounded-full bg-rose-600/95 text-white"><Heart className="size-11 fill-white" /></div> : <div className="selection-heart-pop grid size-20 place-items-center rounded-full bg-stone-900/95 text-2xl font-black text-rose-400">✕</div>}</div> : null}
         </div>
-        <button type="button" disabled={index >= photos.length - 1} onClick={() => onNavigate(photos[index + 1])} className="absolute right-3 grid size-11 place-items-center rounded-full bg-white/10 disabled:opacity-30" aria-label="Next"><ChevronRight /></button>
+        <button type="button" disabled={index >= photos.length - 1} onClick={() => go(1)} className="absolute right-3 z-20 grid size-11 place-items-center rounded-full bg-white/10 disabled:opacity-30" aria-label="Next"><ChevronRight /></button>
       </div>
       <div className="flex w-full shrink-0 flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
         <div className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-stone-900 px-3 py-2 sm:w-fit sm:shrink-0 sm:justify-start">

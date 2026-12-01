@@ -525,16 +525,20 @@ export default function PhotoSelectionCreate() {
                   <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-stone-900 uppercase"><Shield className="size-4 text-amber-600" />Client selection watermark</div>
                   <p className="text-[11px] text-stone-500">Choose what this selection shows. The text and logo come from your profile, and both can be selected.</p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <button type="button" onClick={() => toggleMark("text")} className={`rounded-xl border px-3 py-3 text-left ${markKind === "text" || markKind === "both" ? "border-amber-500 bg-white" : "border-stone-200 bg-white/70"}`}>
-                      <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "text" || markKind === "both" ? "text-amber-900" : "text-stone-600"}`}><Type className="size-3.5" />Text</span>
+                    <button type="button" onClick={() => toggleMark("text")} className={`rounded-xl border px-3 py-3 text-left ${markKind === "text" || markKind === "both" ? "border-emerald-500 bg-emerald-50" : "border-stone-200 bg-white/70"}`}>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "text" || markKind === "both" ? "text-emerald-900" : "text-stone-600"}`}><Type className="size-3.5" />Text</span>
+                        {markKind === "text" || markKind === "both" ? <span className="grid size-5 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-3" /></span> : null}
+                      </span>
                       <span className="mt-1 block truncate text-sm font-medium text-stone-800">{profileText || "No text saved on your profile"}</span>
                     </button>
-                    <button type="button" onClick={() => toggleMark("logo")} className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-left ${markKind === "logo" || markKind === "both" ? "border-amber-500 bg-white" : "border-stone-200 bg-white/70"}`}>
+                    <button type="button" onClick={() => toggleMark("logo")} className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-left ${markKind === "logo" || markKind === "both" ? "border-emerald-500 bg-emerald-50" : "border-stone-200 bg-white/70"}`}>
                       <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-stone-900">{profileLogoPreview ? <img src={profileLogoPreview} alt="" className="h-full w-full object-contain p-1" /> : <ImageIcon className="size-4 text-stone-500" />}</span>
-                      <span className="min-w-0">
-                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "logo" || markKind === "both" ? "text-amber-900" : "text-stone-600"}`}><ImageIcon className="size-3.5" />Logo</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "logo" || markKind === "both" ? "text-emerald-900" : "text-stone-600"}`}><ImageIcon className="size-3.5" />Logo</span>
                         <span className="mt-1 block text-[11px] text-stone-500">{profileLogo ? "Saved on your profile" : "No logo saved on your profile"}</span>
                       </span>
+                      {markKind === "logo" || markKind === "both" ? <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-3" /></span> : null}
                     </button>
                   </div>
                 </div>
@@ -609,7 +613,7 @@ export default function PhotoSelectionCreate() {
               <p className="mt-2 font-mono text-xl tracking-[0.28em] text-stone-800">{published.accessCode}</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/photo-selection/${published.shareToken}`)} className={forwardButtonClass}>Copy link</button>
-                <button type="button" onClick={() => { const phone = phoneDigits(form.whatsapp || form.phone); const link = `${window.location.origin}/photo-selection/${published.shareToken}`; const text = encodeURIComponent(clientShareMessage({ studioName: user?.studio_name, expiry: form.selectionDeadline, link, pin: published.accessCode, welcome: form.welcomeMessage })); window.open(phone ? `https://api.whatsapp.com/send?phone=91${phone}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`, "_blank"); }} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">WhatsApp</button>
+                <button type="button" onClick={() => { const phone = phoneDigits(form.whatsapp || form.phone); const link = `${window.location.origin}/photo-selection/${published.shareToken}`; const text = encodeURIComponent(clientShareMessage({ clientName: form.clientName, studioName: user?.studio_name, expiry: form.selectionDeadline, link, pin: published.accessCode, welcome: form.welcomeMessage })); window.open(phone ? `https://api.whatsapp.com/send?phone=91${phone}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`, "_blank"); }} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">WhatsApp</button>
                 <Link href={ROUTES.dashboardPhotoSelectionView(published.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">Open selection</Link>
               </div>
             </div>

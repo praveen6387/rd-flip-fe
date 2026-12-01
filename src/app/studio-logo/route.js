@@ -11,6 +11,29 @@ async function sessionToken(request) {
   return (await cookies()).get(ACCESS_COOKIE)?.value || "";
 }
 
+export async function GET(request) {
+  const token = await sessionToken(request);
+  if (!token) {
+    return Response.json({ status: "fail", message: "Please sign in again." }, { status: 401 });
+  }
+  const origin = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
+  if (!origin) {
+    return Response.json({ status: "fail", message: "API is not configured." }, { status: 500 });
+  }
+  const profile = await fetch(`${origin}/api/auth/me/`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  const account = await profile.json().catch(() => null);
+  const logoUrl = account?.data?.user?.watermark_logo_preview || account?.data?.user?.watermark_logo_url || "";
+  if (!profile.ok || !logoUrl) {
+    return Response.json({ status: "fail", message: "No studio logo is saved." }, { status: 404 });
+  }
+  const image = await fetch(logoUrl, { cache: "no-store" });
+  if (!image.ok) {
+    return Response.json({ status: "fail", message: "Could not read the studio logo." }, { status: 502 });
+  }
+  const type = image.headers.get("content-type") || "image/webp";
+  return new Response(await image.arrayBuffer(), { headers: { "Content-Type": type, "Cache-Control": "private, max-age=60" } });
+}
+
 export async function POST(request) {
   const token = await sessionToken(request);
   if (!token) {

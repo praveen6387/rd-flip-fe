@@ -229,16 +229,23 @@ export async function collectDirectoryFiles(directory) {
 }
 
 async function zipOriginalFiles(album, source, onProgress) {
+  const { openWatermarkLogo, stampWatermark, watermarkVisible } = await import("./stampWatermark");
   const originals = await selectedOriginals(album, source);
   const selected = (album.photos || []).filter((photo) => photo.selected);
   const files = [];
+  const watermark = watermarkVisible(album.watermark) ? album.watermark : null;
+  const logo = watermark ? await openWatermarkLogo(watermark) : null;
   onProgress?.({ current: 0, total: selected.length });
-  for (const photo of selected) {
-    const found = originals.get(photo.originalRelativePath || photo.name);
-    const file = await found.handle.getFile();
-    file.zipPath = found.outputPath;
-    files.push(file);
-    onProgress?.({ current: files.length, total: selected.length });
+  try {
+    for (const photo of selected) {
+      const found = originals.get(photo.originalRelativePath || photo.name);
+      const file = await found.handle.getFile();
+      file.zipPath = found.outputPath;
+      files.push(watermark ? await stampWatermark(file, watermark, logo) : file);
+      onProgress?.({ current: files.length, total: selected.length });
+    }
+  } finally {
+    logo?.close();
   }
   const url = URL.createObjectURL(await originalsZip(files, null, ""));
   const link = document.createElement("a");

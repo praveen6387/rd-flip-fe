@@ -49,12 +49,33 @@ export function acceptedSelectionFiles(fileList) {
   return { accepted, rejected };
 }
 
-export function clientShareMessage({ studioName, expiry, link, pin, welcome }) {
+export function clientShareMessage({ clientName, studioName, expiry, link, pin, welcome }) {
   const [year, month, day] = String(expiry || "").split("-").map(Number);
   const expiryLabel = year && month && day
-    ? new Date(year, month - 1, day).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    ? new Date(year, month - 1, day).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
     : "No expiry date";
-  const lines = [studioName || "Studio", "", `Expiry date: ${expiryLabel}`, "", link, `PIN: ${pin || ""}`];
+  const greeting = String(clientName || "").trim() || "Client";
+  const studio = String(studioName || "").trim() || "Studio";
+  const lines = [
+    "📸 Your Photo Selection Gallery Is Ready!",
+    "",
+    `Dear ${greeting},`,
+    "",
+    "Your photos are ready for selection. Please click the link below to view your gallery and select your favourite photos.",
+    "",
+    "🔗 Gallery Link:",
+    link,
+    "",
+    `🔐 PIN: ${pin || ""}`,
+    "",
+    `📅 Expiry Date: ${expiryLabel}`,
+    "",
+    "Please complete your selection before the expiry date.",
+    "",
+    "Thank you for choosing us! ❤️",
+    "",
+    studio,
+  ];
   const note = String(welcome || "").trim();
   if (note) lines.push("", note);
   return lines.join("\n");

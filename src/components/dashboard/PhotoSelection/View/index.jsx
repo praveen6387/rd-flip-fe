@@ -99,7 +99,7 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
       setExportJob((job) => ({
         ...job,
         step: "done",
-        message: "The ZIP contains the original photos from the parent folder you chose.",
+        message: album.watermark?.enabled ? "The ZIP contains the selected photos with the watermark drawn on them." : "The ZIP contains the original photos from the parent folder you chose.",
       }));
     } catch (error) {
       setExportJob((job) => ({ ...job, step: "error", message: error.message || "Could not download the selected photos." }));
