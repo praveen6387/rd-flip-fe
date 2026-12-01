@@ -29,8 +29,8 @@ export async function POST(request) {
     }
     const body = await request.formData();
     const logo = body.get("logo");
-    if (!logo || !["image/jpeg", "image/png", "image/webp"].includes(logo.type) || !logo.size || logo.size > 2 * 1024 * 1024) {
-      throw new Error("Upload a JPG, PNG, or WebP logo up to 2 MB.");
+    if (!logo || !["image/jpeg", "image/png", "image/webp"].includes(logo.type) || !logo.size || logo.size > 100 * 1024) {
+      throw new Error("Upload a JPG, PNG, or WebP logo up to 100 KB.");
     }
     const uploaded = await uploadStudioLogo({
       buffer: Buffer.from(await logo.arrayBuffer()),

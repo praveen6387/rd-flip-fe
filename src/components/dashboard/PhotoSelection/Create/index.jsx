@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, Calendar, Check, ChevronLeft, Clock, Eye, FileText, Heart, ImageIcon, Loader2, Mail, Pencil, Phone, Send, Shield, Sparkles, Target, Type, UploadCloud, User, X } from "lucide-react";
+import { ArrowRight, Calendar, Check, ChevronLeft, Clock, Eye, Heart, ImageIcon, Loader2, Mail, Pencil, Phone, Send, Shield, Sparkles, Target, Type, UploadCloud, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PagePanel from "@/components/dashboard/_builder/PagePanel";
 import { useAuth } from "@/components/auth";
 import { hasPhotoSelectionCredit } from "@/lib/credits";
-import { updateSocialLinks, uploadStudioLogo } from "@/lib/api/client/auth";
 import { ROUTES } from "@/lib/routes";
 import { sourceRelativePath } from "@/lib/photo-selection/folder";
 import { addPhotos, createDraft, getAlbum, publishAlbum, rotatePhoto, saveDraft } from "@/lib/photo-selection/store";
@@ -41,7 +40,7 @@ const STEPS = [
   { id: 1, name: "Client Details", subtitle: "Couple & event", icon: User },
   { id: 2, name: "Upload Photos", subtitle: "Folder & files", icon: UploadCloud },
   { id: 3, name: "Selection Rules", subtitle: "Limits & sheets", icon: Target },
-  { id: 4, name: "Gallery Access", subtitle: "Share & code", icon: Shield },
+  { id: 4, name: "Selection Access", subtitle: "Share & code", icon: Shield },
   { id: 5, name: "Review & Publish", subtitle: "Final check", icon: Eye },
 ];
 
@@ -129,7 +128,7 @@ export default function PhotoSelectionCreate() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("album");
   const requestedStep = Number(searchParams.get("step") || 0);
-  const { user, ready, applyUser } = useAuth();
+  const { user, ready } = useAuth();
   const [step, setStep] = useState(1);
   const [albumId, setAlbumId] = useState(resumeId);
   const [form, setForm] = useState(emptyForm);
@@ -144,40 +143,24 @@ export default function PhotoSelectionCreate() {
   const [error, setError] = useState("");
   const [published, setPublished] = useState(null);
   const [rulesPane, setRulesPane] = useState("rules");
-  const [markOn, setMarkOn] = useState(true);
-  const [markText, setMarkText] = useState("");
-  const [markLogo, setMarkLogo] = useState(false);
-  const [logoUrl, setLogoUrl] = useState("");
-  const [logoPreview, setLogoPreview] = useState("");
-  const [logoBusy, setLogoBusy] = useState(false);
+  const [markKind, setMarkKind] = useState("text");
   const markLoaded = useRef(false);
-  const logoTouched = useRef(false);
+  const albumMarkApplied = useRef(false);
+  const profileText = (user?.watermark_text || (user?.studio_name ? `© ${user.studio_name}` : "")).trim();
+  const profileLogo = user?.watermark_logo_url || "";
+  const profileLogoPreview = user?.watermark_logo_preview || "";
   const savedForm = useRef(null);
   const savedMark = useRef(null);
 
   useEffect(() => {
-    if (!user || markLoaded.current) return;
+    if (!user || markLoaded.current || albumMarkApplied.current) return;
     markLoaded.current = true;
-    setMarkOn(user.watermark_enabled !== false);
-    setMarkText(user.watermark_text || "");
-  }, [user]);
-
-  useEffect(() => {
-    if (!user || logoTouched.current) return;
-    const url = user.watermark_logo_url || "";
-    const enabled = user.watermark_enabled !== false;
-    const text = user.watermark_text || "";
-    setLogoUrl(url);
-    setLogoPreview(user.watermark_logo_preview || "");
-    setMarkLogo(Boolean(url) && user.watermark_include_logo !== false);
-    if (!savedMark.current) {
-      savedMark.current = {
-        enabled,
-        text: text.trim().slice(0, 120),
-        include: Boolean(enabled && url && user.watermark_include_logo !== false),
-        logo: url,
-      };
-    }
+    const hasText = Boolean((user.watermark_text || user.studio_name || "").trim());
+    const hasLogo = Boolean(user.watermark_logo_url);
+    const show = user.watermark_enabled !== false;
+    const kind = !show ? "none" : hasText && hasLogo && user.watermark_include_logo !== false ? "both" : hasText ? "text" : hasLogo ? "logo" : "none";
+    setMarkKind(kind);
+    if (!savedMark.current) savedMark.current = { kind };
   }, [user]);
 
   useEffect(() => {
@@ -208,8 +191,13 @@ export default function PhotoSelectionCreate() {
         setStep(requestedStep >= 1 && requestedStep <= 5 ? requestedStep : Math.min(5, Math.max(1, album.wizardStep || 1)));
         setForm(nextForm);
         savedForm.current = comparableForm({ ...nextForm, accessCode: album.accessCode || "" });
+        if (album.watermarkKind) {
+          albumMarkApplied.current = true;
+          setMarkKind(album.watermarkKind);
+          savedMark.current = { kind: album.watermarkKind };
+        }
       } catch (loadError) {
-        if (!ignore) setError(loadError.message || "Could not open this gallery.");
+        if (!ignore) setError(loadError.message || "Could not open this selection.");
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -248,12 +236,15 @@ export default function PhotoSelectionCreate() {
   }
 
   function currentMark() {
-    return {
-      enabled: markOn,
-      text: markText.trim().slice(0, 120),
-      include: Boolean(markOn && markLogo && logoUrl),
-      logo: logoUrl,
-    };
+    return { kind: markKind };
+  }
+
+  function toggleMark(part) {
+    const showText = markKind === "text" || markKind === "both";
+    const showLogo = markKind === "logo" || markKind === "both";
+    const text = part === "text" ? !showText : showText;
+    const logo = part === "logo" ? !showLogo : showLogo;
+    setMarkKind(text && logo ? "both" : text ? "text" : logo ? "logo" : "none");
   }
 
   function formUnchanged() {
@@ -312,7 +303,7 @@ export default function PhotoSelectionCreate() {
 
   async function updateShare() {
     if (!albumId) {
-      setError("Save the gallery before updating the access code.");
+      setError("Save the selection before updating the access code.");
       return;
     }
     const previous = accessCode;
@@ -404,25 +395,6 @@ export default function PhotoSelectionCreate() {
     }
   }
 
-  async function chooseLogo(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    logoTouched.current = true;
-    setLogoBusy(true);
-    setError("");
-    try {
-      const saved = await uploadStudioLogo(file);
-      setLogoUrl(saved.imageUrl || "");
-      setLogoPreview(URL.createObjectURL(file));
-      setMarkLogo(true);
-    } catch (uploadError) {
-      setError(uploadError.message || "Could not upload the studio logo.");
-    } finally {
-      setLogoBusy(false);
-    }
-  }
-
   async function saveWatermark() {
     setError("");
     const mark = currentMark();
@@ -431,18 +403,19 @@ export default function PhotoSelectionCreate() {
       advance(4);
       return;
     }
+    if ((mark.kind === "text" || mark.kind === "both") && !profileText) {
+      setError("Save a watermark text on your profile first.");
+      return;
+    }
+    if ((mark.kind === "logo" || mark.kind === "both") && !profileLogo) {
+      setError("Save a studio logo on your profile first.");
+      return;
+    }
     setSaving(true);
     try {
       if (!markSame) {
-        const result = await updateSocialLinks({
-          watermark_enabled: markOn,
-          watermark_text: markText.trim().slice(0, 120),
-          watermark_position: user?.watermark_position || "bottom-right",
-          watermark_opacity: Number(user?.watermark_opacity) || 0.45,
-          watermark_include_logo: Boolean(markOn && markLogo && logoUrl),
-          watermark_logo_url: logoUrl,
-        });
-        if (result.data?.user) applyUser(result.data.user);
+        if (!albumId) throw new Error("Save the selection before choosing a watermark.");
+        await saveDraft(albumId, { watermarkKind: mark.kind });
         savedMark.current = mark;
       }
       await go(4);
@@ -477,8 +450,8 @@ export default function PhotoSelectionCreate() {
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-400 text-white shadow-lg shadow-amber-600/30"><Sparkles className="size-5" /></div>
             <div>
-              <h1 className="font-sans text-xl font-bold text-stone-900">{resumeId ? "Resume client gallery" : "Create New Client Gallery"}</h1>
-              <p className="text-xs text-stone-500">Fill client and couple details and click Done. {albumId ? "You can upload photos and set rules right after." : "Creating the gallery uses one photo-selection credit."}</p>
+              <h1 className="font-sans text-xl font-bold text-stone-900">{resumeId ? "Resume client selection" : "Create New Client Selection"}</h1>
+              <p className="text-xs text-stone-500">Fill client and couple details and click Done. {albumId ? "You can upload photos and set rules right after." : "Creating the selection uses one photo-selection credit."}</p>
             </div>
           </div>
           <Link href={ROUTES.dashboardPhotoSelection} className="rounded-xl p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Close"><X className="size-5" /></Link>
@@ -502,11 +475,11 @@ export default function PhotoSelectionCreate() {
         </div> : null}
         {error ? <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
         <div className="overflow-hidden rounded-[28px] border border-stone-200 bg-white p-6 shadow-sm">
-          {step === 1 ? <StepIntro icon={User} title="Couple & Client Details" step={1}>Fill client and couple contact details and click <strong>Done</strong>. {albumId ? "You can upload photos and set selection rules right after." : "Creating this gallery uses one photo-selection credit."}</StepIntro> : null}
+          {step === 1 ? <StepIntro icon={User} title="Couple & Client Details" step={1}>Fill client and couple contact details and click <strong>Done</strong>. {albumId ? "You can upload photos and set selection rules right after." : "Creating this selection uses one photo-selection credit."}</StepIntro> : null}
           {step === 2 ? <StepIntro icon={UploadCloud} title="Upload Photographs & Folders" step={2} count={photos.length}>Upload photos or select entire ceremony folders. Subfolders are kept and filed under the active folder.</StepIntro> : null}
-          {step === 3 ? <StepIntro icon={rulesPane === "watermark" ? Shield : Target} title={rulesPane === "watermark" ? "Watermark & Security Settings" : "Configure Photo Selection Mode"} step={3}>{rulesPane === "watermark" ? "Save the studio watermark that is drawn over client photos. It is not burned into the files." : "Choose how your client selects photos from their gallery."}</StepIntro> : null}
-          {step === 4 ? <StepIntro icon={Shield} title="Share Client Photo Gallery" step={4}>Send the private gallery link, access code, and deadline to {form.clientName || "your client"}{form.folderName ? ` · ${form.folderName}` : ""}.</StepIntro> : null}
-          {step === 5 ? <StepIntro icon={Eye} title="Review & Publish" step={5}>Check the gallery, then publish. Publishing opens the gallery for the client.</StepIntro> : null}
+          {step === 3 ? <StepIntro icon={rulesPane === "watermark" ? Shield : Target} title={rulesPane === "watermark" ? "Watermark & Security Settings" : "Configure Photo Selection Mode"} step={3}>{rulesPane === "watermark" ? "Choose the profile text, logo, or both for this selection. It is drawn over the photos and is not burned into the files." : "Choose how your client selects photos."}</StepIntro> : null}
+          {step === 4 ? <StepIntro icon={Shield} title="Share Client Photo Selection" step={4}>Send the private selection link, access code, and deadline to {form.clientName || "your client"}{form.folderName ? ` · ${form.folderName}` : ""}.</StepIntro> : null}
+          {step === 5 ? <StepIntro icon={Eye} title="Review & Publish" step={5}>Check the selection, then publish. Publishing opens the selection for the client.</StepIntro> : null}
           {step === 1 ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -533,10 +506,6 @@ export default function PhotoSelectionCreate() {
                   <div className="mb-1.5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-bold text-stone-700"><Mail className="size-3.5 text-amber-600" />Email Address</span><span className="text-[11px] text-stone-400">(Optional)</span></div>
                   <input type="email" value={form.clientEmail} onChange={(event) => change("clientEmail", event.target.value)} placeholder="Optional (e.g. client@gmail.com)" className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
-                <label className="sm:col-span-2 text-xs font-bold text-stone-700">
-                  <span className="mb-1.5 flex items-center gap-1.5"><FileText className="size-3.5 text-stone-400" />Photographer Notes (Optional / Private)</span>
-                  <textarea rows={3} maxLength={4000} value={form.photographerNotes} onChange={(event) => change("photographerNotes", event.target.value)} placeholder="Special requirements, album package details, venue notes..." className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs font-normal outline-none focus:ring-2 focus:ring-amber-500" />
-                </label>
               </div>
             </div>
           ) : null}
@@ -553,30 +522,20 @@ export default function PhotoSelectionCreate() {
               </div>
               {rulesPane === "rules" ? <SelectionRules form={form} photoCount={photoCount} onChange={patchForm} /> : (
                 <div className="space-y-3 rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4">
-                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-stone-900 uppercase"><Shield className="size-4 text-amber-600" />Client gallery watermark</div>
-                  <p className="text-[11px] text-stone-500">This watermark is saved on your studio profile and drawn over client photos. It is not burned into the files.</p>
-                  <label className="flex items-start gap-2.5 text-xs">
-                    <input type="checkbox" checked={markOn} onChange={(event) => setMarkOn(event.target.checked)} className="mt-0.5 size-4 accent-amber-600" />
-                    <span><span className="flex items-center gap-1.5 font-medium text-stone-800"><Type className="size-3.5 text-stone-500" />Show text watermark</span><span className="block text-[11px] text-stone-500">Show copyright or studio text across client photos</span></span>
-                  </label>
-                  {markOn ? <input value={markText} maxLength={120} onChange={(event) => setMarkText(event.target.value)} placeholder={user?.studio_name ? `© ${user.studio_name}` : "© Studio"} className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-amber-500" /> : null}
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white p-3">
-                    <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-stone-900">{logoPreview ? <img src={logoPreview} alt="Studio logo" className="h-full w-full object-contain p-1" /> : <ImageIcon className="size-5 text-stone-500" />}</div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-stone-800">Studio logo watermark</p>
-                      <p className="text-[11px] text-stone-500">{logoUrl ? "Using the logo from your profile. It is drawn over client photos with the text." : "Upload a logo on your profile. PNG, JPG, or WebP up to 2 MB."}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <label className={`inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-700 px-3 py-1.5 text-[11px] font-bold text-white ${logoBusy ? "opacity-50" : ""}`}>
-                          {logoBusy ? <Loader2 className="size-3.5 animate-spin" /> : <UploadCloud className="size-3.5" />}{logoBusy ? "Uploading…" : "Upload logo"}
-                          <input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoBusy} onChange={chooseLogo} className="hidden" />
-                        </label>
-                        {logoUrl ? <button type="button" onClick={() => { logoTouched.current = true; setLogoUrl(""); setLogoPreview(""); setMarkLogo(false); }} className="text-[11px] font-semibold text-rose-700">Remove</button> : null}
-                      </div>
-                    </div>
-                    <label className={`flex items-center gap-2 text-xs font-medium ${logoUrl && markOn ? "text-stone-800" : "text-stone-400"}`}>
-                      <input type="checkbox" checked={markLogo && Boolean(logoUrl)} disabled={!logoUrl || !markOn} onChange={(event) => setMarkLogo(event.target.checked)} className="size-4 accent-amber-600" />
-                      Show logo
-                    </label>
+                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-stone-900 uppercase"><Shield className="size-4 text-amber-600" />Client selection watermark</div>
+                  <p className="text-[11px] text-stone-500">Choose what this selection shows. The text and logo come from your profile, and both can be selected.</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button type="button" onClick={() => toggleMark("text")} className={`rounded-xl border px-3 py-3 text-left ${markKind === "text" || markKind === "both" ? "border-amber-500 bg-white" : "border-stone-200 bg-white/70"}`}>
+                      <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "text" || markKind === "both" ? "text-amber-900" : "text-stone-600"}`}><Type className="size-3.5" />Text</span>
+                      <span className="mt-1 block truncate text-sm font-medium text-stone-800">{profileText || "No text saved on your profile"}</span>
+                    </button>
+                    <button type="button" onClick={() => toggleMark("logo")} className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-left ${markKind === "logo" || markKind === "both" ? "border-amber-500 bg-white" : "border-stone-200 bg-white/70"}`}>
+                      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-stone-900">{profileLogoPreview ? <img src={profileLogoPreview} alt="" className="h-full w-full object-contain p-1" /> : <ImageIcon className="size-4 text-stone-500" />}</span>
+                      <span className="min-w-0">
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "logo" || markKind === "both" ? "text-amber-900" : "text-stone-600"}`}><ImageIcon className="size-3.5" />Logo</span>
+                        <span className="mt-1 block text-[11px] text-stone-500">{profileLogo ? "Saved on your profile" : "No logo saved on your profile"}</span>
+                      </span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -615,7 +574,7 @@ export default function PhotoSelectionCreate() {
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-stone-500">Publishing opens this gallery for the client. The photo-selection credit was used when the gallery was created.</p>
+              <p className="text-[11px] text-stone-500">Publishing opens this selection for the client. The photo-selection credit was used when the selection was created.</p>
               <div className="flex flex-wrap gap-1.5">
                 {STEPS.filter((item) => item.id < 5).map((item) => (
                   <button key={item.id} type="button" onClick={() => setStep(item.id)} className="inline-flex items-center gap-1.5 rounded-full border border-[#ead8c8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6b5344] hover:border-[#c5a059]">
@@ -632,7 +591,7 @@ export default function PhotoSelectionCreate() {
               {step === 3 && rulesPane === "rules" ? <button type="button" disabled={saving} onClick={openWatermark} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Next: Watermark & Security <ArrowRight className="size-3.5" /></button> : null}
               {step === 3 && rulesPane === "watermark" ? <button type="button" disabled={saving} onClick={saveWatermark} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}{saving ? "Saving…" : "Save watermark & continue"}</button> : null}
               {step > 1 && step < 5 && step !== 3 ? <button type="button" disabled={saving || updatingCode || Boolean(work) || (step === 2 && !albumId)} onClick={() => go(step + 1)} className={forwardButtonClass}>{(saving || work) ? <Loader2 className="size-4 animate-spin" /> : null}{saving || work ? "Saving…" : "Save & continue"}</button> : null}
-              {step === 5 ? <button type="button" disabled={saving || !photoCount} onClick={publish} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}{saving ? "Publishing…" : "Publish gallery"}</button> : null}
+              {step === 5 ? <button type="button" disabled={saving || !photoCount} onClick={publish} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}{saving ? "Publishing…" : "Publish selection"}</button> : null}
             </div>
           </div>
         </div>
@@ -643,7 +602,7 @@ export default function PhotoSelectionCreate() {
             <Link href={ROUTES.dashboardPhotoSelection} aria-label="Close" className="absolute top-3 right-3 grid size-8 place-items-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-700"><X className="size-4" /></Link>
             <div className="bg-gradient-to-r from-[#fff8f3] to-[#fbf6f1] px-6 py-4">
               <span className="mx-auto grid size-9 place-items-center rounded-full bg-emerald-100 text-emerald-700"><Check className="size-4" /></span>
-              <h2 className="mt-2 font-sans text-lg font-bold text-stone-900">Gallery published</h2>
+              <h2 className="mt-2 font-sans text-lg font-bold text-stone-900">Selection published</h2>
             </div>
             <div className="px-6 py-4">
               <p className="break-all text-xs text-stone-500">{typeof window === "undefined" ? "" : `${window.location.origin}/photo-selection/${published.shareToken}`}</p>
@@ -651,7 +610,7 @@ export default function PhotoSelectionCreate() {
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/photo-selection/${published.shareToken}`)} className={forwardButtonClass}>Copy link</button>
                 <button type="button" onClick={() => { const phone = phoneDigits(form.whatsapp || form.phone); const link = `${window.location.origin}/photo-selection/${published.shareToken}`; const text = encodeURIComponent(clientShareMessage({ studioName: user?.studio_name, expiry: form.selectionDeadline, link, pin: published.accessCode, welcome: form.welcomeMessage })); window.open(phone ? `https://api.whatsapp.com/send?phone=91${phone}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`, "_blank"); }} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">WhatsApp</button>
-                <Link href={ROUTES.dashboardPhotoSelectionView(published.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">Open gallery</Link>
+                <Link href={ROUTES.dashboardPhotoSelectionView(published.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">Open selection</Link>
               </div>
             </div>
           </div>

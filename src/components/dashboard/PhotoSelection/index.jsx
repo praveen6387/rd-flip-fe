@@ -36,12 +36,12 @@ export default function PhotoSelection({ albums = [], error = null }) {
   return (
     <NexpicCanvas bleed>
     <PagePanel
-      title="Client Photo Galleries"
-      description="Create, customize selection rules, upload photos, and share client proofing galleries"
+      title="Client Photo Selections"
+      description="Create, customize selection rules, upload photos, and share client proofing selections"
       actions={
         <Link href={ROUTES.dashboardPhotoSelectionNew} prefetch={false} className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-amber-600/30 hover:bg-amber-500">
           <ImagePlus className="size-4" />
-          Create New Gallery
+          Create new Selection
         </Link>
       }
     >
@@ -55,8 +55,8 @@ export default function PhotoSelection({ albums = [], error = null }) {
       {status === "ready" && count === 0 ? (
         <div className={cn(selectionPanel(isDark), "border-dashed px-5 py-12 text-center")}>
           <span className={cn("mx-auto grid size-12 place-items-center rounded-2xl", isDark ? "bg-white/10 text-amber-200" : "bg-white/70 text-amber-700")}><Images className="size-5" /></span>
-          <p className={cn("mt-4 font-sans text-lg font-bold", isDark ? "text-white" : "text-stone-900")}>No Galleries Found</p>
-          <p className={cn("mx-auto mt-1 max-w-sm text-xs", isDark ? "text-stone-300" : "text-stone-500")}>Launch your first gallery using the step-by-step creation wizard.</p>
+          <p className={cn("mt-4 font-sans text-lg font-bold", isDark ? "text-white" : "text-stone-900")}>No Selections Found</p>
+          <p className={cn("mx-auto mt-1 max-w-sm text-xs", isDark ? "text-stone-300" : "text-stone-500")}>Launch your first selection using the step-by-step creation wizard.</p>
         </div>
       ) : null}
 
@@ -161,7 +161,7 @@ function GalleryCard({ album, onDeleted }) {
     try {
       await navigator.clipboard.writeText(galleryUrl);
       setCopied(true);
-      toast.success("Gallery link copied");
+      toast.success("Selection link copied");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Could not copy the link.");
@@ -172,10 +172,10 @@ function GalleryCard({ album, onDeleted }) {
     setDeleting(true);
     try {
       await deleteAlbum(album.id);
-      toast.success("Gallery deleted");
+      toast.success("Selection deleted");
       onDeleted();
     } catch (error) {
-      toast.error(error.message || "Could not delete the gallery.");
+      toast.error(error.message || "Could not delete the selection.");
       setDeleting(false);
     }
   }
@@ -278,7 +278,7 @@ function GalleryCard({ album, onDeleted }) {
         ) : canShare ? (
           <div className="mb-2 grid grid-cols-[1fr_1fr_auto] gap-1.5">
             <button type="button" onClick={openWhatsApp} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-500"><Send className="size-3.5" />WhatsApp</button>
-            <a href={`mailto:${album.clientEmail || ""}?subject=${encodeURIComponent(`Photo selection gallery - ${album.folderName}`)}&body=${encodeURIComponent(`${galleryUrl}\nCode: ${album.accessCode}`)}`} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-2 text-[11px] font-bold text-white shadow-sm hover:bg-sky-500"><Mail className="size-3.5" />Email</a>
+            <a href={`mailto:${album.clientEmail || ""}?subject=${encodeURIComponent(`Photo selection - ${album.folderName}`)}&body=${encodeURIComponent(`${galleryUrl}\nCode: ${album.accessCode}`)}`} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-2 text-[11px] font-bold text-white shadow-sm hover:bg-sky-500"><Mail className="size-3.5" />Email</a>
             <button type="button" onClick={copyLink} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#ead8c8] bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm hover:bg-[#fbf6f1]">{copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}{copied ? "Copied" : "Link"}</button>
           </div>
         ) : album.status === "draft" ? (
@@ -309,11 +309,11 @@ function GalleryCard({ album, onDeleted }) {
           {album.status === "draft" ? (
             <Link href={setupHref(album)} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/15 px-2.5 py-1.5 text-xs font-bold text-amber-700"><Sparkles className="size-3.5" />Resume</Link>
           ) : null}
-          <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Delete gallery"><Trash2 className="size-4" /></button>
+          <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Delete selection"><Trash2 className="size-4" /></button>
           {confirmDelete && typeof document !== "undefined" ? createPortal(
             <div className="fixed inset-0 z-50 grid place-items-center bg-[#fdf7f4]/70 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby={`delete-${album.id}`}>
               <div className="w-full max-w-sm rounded-2xl border border-[#ead8c8] bg-white p-5 text-stone-900 shadow-xl">
-                <h2 id={`delete-${album.id}`} className="text-base font-bold">Delete this gallery?</h2>
+                <h2 id={`delete-${album.id}`} className="text-base font-bold">Delete this selection?</h2>
                 <p className="mt-1 text-sm text-stone-600">“{album.folderName}” and its photos will be removed. This cannot be undone.</p>
                 <div className="mt-4 flex justify-end gap-2">
                   <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 disabled:opacity-50">Cancel</button>

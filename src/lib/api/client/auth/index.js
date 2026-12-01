@@ -199,8 +199,10 @@ export async function updateSocialLinks(payload) {
 }
 
 export async function uploadStudioLogo(file) {
+  const { compressLogo } = await import("@/lib/images/compressLogo");
+  const logo = await compressLogo(file);
   const body = new FormData();
-  body.append("logo", file, file.name);
+  body.append("logo", logo, logo.name);
   const response = await authenticatedFetch("/studio-logo", { method: "POST", body });
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.status === "fail") {

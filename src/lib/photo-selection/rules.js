@@ -11,7 +11,7 @@ export function clientSelectBlock({ rules, selectedCount, extraAllowed }) {
     const included = Number(rules?.includedPhotos || 0);
     if (included && selectedCount >= included) {
       if (rules?.allowExtraPhotos === false) {
-        return { type: "limit", message: `Extra photos are disabled for this gallery. Selection limit is ${included} photos.` };
+        return { type: "limit", message: `Extra photos are disabled for this selection. Selection limit is ${included} photos.` };
       }
       if (!extraAllowed) return { type: "extra" };
     }

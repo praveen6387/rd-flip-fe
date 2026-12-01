@@ -24,7 +24,7 @@ export function selectionStatus(album) {
   if (stage === "Unlocked") return { label: "Reopened • Unlocked", hint: "Reopened so the client can change the selection" };
   if (stage === "InProgress") return { label: "Selection In Progress", hint: `${album.selectedCount} of ${album.photoCount} photos selected` };
   if (stage === "Uploaded") return { label: "Uploaded", hint: "Shared and waiting for the client" };
-  return { label: "Draft", hint: "Resume setup to finish this gallery" };
+  return { label: "Draft", hint: "Resume setup to finish this selection" };
 }
 
 export function formatSelectionDate(value) {

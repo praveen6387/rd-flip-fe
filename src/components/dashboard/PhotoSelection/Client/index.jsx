@@ -44,7 +44,7 @@ function studioNotice(album) {
   const clientName = album?.clientName || "Client";
   const confirmedBy = rules.confirmedByName || clientName;
   let message = `Hello ${studioName},\n\nOur photo selection is complete.\n\n`;
-  message += `📸 *Gallery:* ${album?.folderName || "Wedding Album"}\n`;
+  message += `📸 *Selection:* ${album?.folderName || "Wedding Album"}\n`;
   message += `👤 *Client name:* ${clientName}\n`;
   message += `✍️ *Confirmed by:* ${confirmedBy}\n`;
   message += `📷 *Photos selected:* ${selectedCount}\n`;
@@ -145,7 +145,7 @@ function SelectionConfirmed({ album, onClose }) {
           {when ? <div className="flex items-center justify-between border-t border-stone-200 pt-2 text-[11px] text-stone-400"><span className="flex items-center gap-1"><Calendar className="size-3" />Submitted</span><span>{when}</span></div> : null}
         </div>
         <a href={notice.url} target="_blank" rel="noreferrer" className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white"><MessageCircle className="size-4" />Notify the studio on WhatsApp ({notice.phone})</a>
-        <button type="button" onClick={onClose} className="mt-2 w-full rounded-xl bg-stone-100 px-4 py-2 text-xs font-semibold text-stone-700">Continue browsing gallery</button>
+        <button type="button" onClick={onClose} className="mt-2 w-full rounded-xl bg-stone-100 px-4 py-2 text-xs font-semibold text-stone-700">Continue browsing selection</button>
       </div>
     </div>
   );
@@ -173,13 +173,20 @@ export default function ClientSelection({ token }) {
   const [confirmError, setConfirmError] = useState("");
   const [openPhoto, setOpenPhoto] = useState(null);
   const pending = useRef(new Set());
-  const pendingMarks = useRef(new Map());
+  const saves = useRef(new Map());
+  const toggleGeneration = useRef(new Map());
+  const updateGeneration = useRef(new Map());
+  const chosen = useRef(new Map());
+  const savedAt = useRef(new Map());
+  const selectedCount = useRef(0);
   const sawLock = useRef(false);
   const zoomTrail = useRef([]);
   const zoomAt = useRef(-1);
 
   function showAlbum(next, nextAccess) {
     sawLock.current = next?.status === "selected";
+    chosen.current = new Map((next?.photos || []).map((photo) => [photo.id, Boolean(photo.selected)]));
+    selectedCount.current = next?.selectedCount || 0;
     setAlbum(next);
     setConfirmName(next.clientName || "");
     setAccess(nextAccess);
@@ -194,7 +201,7 @@ export default function ClientSelection({ token }) {
         try {
           const response = await fetch("/api/photo-selection/access/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: linked }) });
           const result = await response.json().catch(() => null);
-          if (!response.ok || result?.data?.shareToken !== token) throw new Error("This code does not match this gallery.");
+          if (!response.ok || result?.data?.shareToken !== token) throw new Error("This code does not match this selection.");
           grantSelection(token, linked);
           window.history.replaceState(null, "", window.location.pathname);
           const next = await getPublicAlbum(token, { code: linked });
@@ -219,33 +226,53 @@ export default function ClientSelection({ token }) {
 
   useEffect(() => {
     if (phase !== "photos" || !access) return undefined;
-    const timer = setInterval(async () => {
-      try {
-        const sync = await syncPublicSelection(token, access);
+    let active = true;
+    let pulling = null;
+    function pull() {
+      if (!active || document.visibilityState === "hidden" || pulling) return pulling;
+      const started = Date.now();
+      pulling = syncPublicSelection(token, access).then((sync) => {
+        if (!active) return;
         if (sync.isLocked) {
-          if (!sawLock.current) {
-            sawLock.current = true;
-            setConfirmOpen(false);
-            setReviewOpen(false);
-            setExtraOpen(false);
-            setAlbum(await getPublicAlbum(token, access));
-          }
-          return;
+          if (sawLock.current) return;
+          sawLock.current = true;
+          setConfirmOpen(false);
+          setReviewOpen(false);
+          setExtraOpen(false);
+          return getPublicAlbum(token, access).then((next) => {
+            if (!active) return;
+            chosen.current = new Map((next?.photos || []).map((photo) => [photo.id, Boolean(photo.selected)]));
+            selectedCount.current = next?.selectedCount || 0;
+            setAlbum(next);
+          });
         }
         setAlbum((current) => {
           if (!current) return current;
-          const chosen = new Set(sync.selectedPhotoIds || []);
+          const ids = new Set(sync.selectedPhotoIds || []);
           const photos = current.photos.map((photo) => {
-            if (pending.current.has(photo.id)) return photo;
+            if (pending.current.has(photo.id) || (savedAt.current.get(photo.id) || 0) > started) return photo;
             const meta = sync.selectionsMeta?.[photo.id];
-            const selected = chosen.has(photo.id);
+            const selected = ids.has(photo.id);
+            chosen.current.set(photo.id, selected);
             return { ...photo, selected, rating: selected ? (meta?.rating || 0) : photo.rating, coverType: selected ? (meta?.coverType || null) : photo.coverType, notes: selected ? (meta?.notes || "") : photo.notes };
           });
-          return { ...current, selectedCount: photos.filter((photo) => photo.selected).length, photos };
+          const count = photos.filter((photo) => photo.selected).length;
+          selectedCount.current = count;
+          return { ...current, selectedCount: count, photos };
         });
-      } catch { /* keep the last gallery */ }
-    }, 2500);
-    return () => clearInterval(timer);
+      }).catch(() => {}).finally(() => { pulling = null; });
+      return pulling;
+    }
+    function onVisible() {
+      if (document.visibilityState === "visible") pull();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
   }, [phase, access, token]);
 
   async function unlock(event) {
@@ -270,37 +297,52 @@ export default function ClientSelection({ token }) {
         if (photo.id !== photoId) return photo;
         return { ...photo, ...patch };
       });
-      return { ...current, selectedCount: photos.filter((photo) => photo.selected).length, photos };
+      const count = photos.filter((photo) => photo.selected).length;
+      selectedCount.current = count;
+      if (Object.prototype.hasOwnProperty.call(patch, "selected")) chosen.current.set(photoId, Boolean(patch.selected));
+      return { ...current, selectedCount: count, photos };
     });
   }
 
-  function hold(photoId) {
-    const mark = {};
+  function enqueue(photoId, job) {
     pending.current.add(photoId);
-    pendingMarks.current.set(photoId, mark);
-    setTimeout(() => {
-      if (pendingMarks.current.get(photoId) === mark) {
-        pending.current.delete(photoId);
-        pendingMarks.current.delete(photoId);
-      }
-    }, 1200);
+    setSaving(true);
+    const run = (saves.current.get(photoId) || Promise.resolve()).catch(() => {}).then(job);
+    saves.current.set(photoId, run);
+    run.finally(() => {
+      if (saves.current.get(photoId) !== run) return;
+      saves.current.delete(photoId);
+      pending.current.delete(photoId);
+      if (pending.current.size === 0) setSaving(false);
+    });
   }
 
-  async function persist(photo, selected) {
-    const previous = album;
-    hold(photo.id);
-    setSaving(true);
+  function persist(photo, selected) {
+    const previous = chosen.current.has(photo.id) ? chosen.current.get(photo.id) : Boolean(photo.isSelected);
+    if (previous === selected) return;
+    const generation = (toggleGeneration.current.get(photo.id) || 0) + 1;
+    toggleGeneration.current.set(photo.id, generation);
+    chosen.current.set(photo.id, selected);
+    selectedCount.current += selected ? 1 : -1;
+    pending.current.add(photo.id);
     setError("");
     paintPhoto(photo.id, { selected });
-    try {
-      const result = await togglePublicPhoto(token, photo.id, selected, access);
-      paintPhoto(photo.id, { selected: result.selected, rating: result.rating || 0, coverType: result.coverType || null, notes: result.notes || "" });
-    } catch (toggleError) {
-      setAlbum(previous);
-      setError(toggleError.message);
-    } finally {
-      setSaving(false);
-    }
+    enqueue(photo.id, async () => {
+      if (toggleGeneration.current.get(photo.id) !== generation) return;
+      try {
+        const result = await togglePublicPhoto(token, photo.id, selected, access);
+        if (toggleGeneration.current.get(photo.id) !== generation) return;
+        chosen.current.set(photo.id, Boolean(result.selected));
+        savedAt.current.set(photo.id, Date.now());
+        paintPhoto(photo.id, { selected: result.selected, rating: result.rating || 0, coverType: result.coverType || null, notes: result.notes || "" });
+      } catch (toggleError) {
+        if (toggleGeneration.current.get(photo.id) !== generation) return;
+        chosen.current.set(photo.id, previous);
+        selectedCount.current += previous ? 1 : -1;
+        paintPhoto(photo.id, { selected: previous });
+        setError(toggleError.message);
+      }
+    });
   }
 
   function rememberZoom(photo) {
@@ -344,31 +386,45 @@ export default function ClientSelection({ token }) {
   }, []);
 
   function choose(photo, nextSelected) {
-    if (album.status === "selected") { setError("This gallery has been confirmed and locked. Selections cannot be changed unless reopened by your photographer."); return; }
+    if (album.status === "selected") { setError("This selection has been confirmed and locked. Selections cannot be changed unless reopened by your photographer."); return; }
     if (nextSelected) {
-      const block = clientSelectBlock({ rules: album.rules, selectedCount: album.selectedCount, extraAllowed });
+      const block = clientSelectBlock({ rules: album.rules, selectedCount: selectedCount.current, extraAllowed });
       if (block?.type === "extra") { setPendingPhoto(photo); setExtraOpen(true); return; }
       if (block?.type === "limit") { setError(block.message); return; }
     }
     persist(photo, nextSelected);
   }
 
-  async function update(photo, details) {
-    if (!photo || album.status === "selected") { setError("This gallery has been confirmed and locked. Selections cannot be changed unless reopened by your photographer."); return; }
-    const previous = album;
-    hold(photo.id);
-    setSaving(true);
+  function update(photo, details) {
+    if (!photo || album.status === "selected") { setError("This selection has been confirmed and locked. Selections cannot be changed unless reopened by your photographer."); return; }
+    const generation = (updateGeneration.current.get(photo.id) || 0) + 1;
+    updateGeneration.current.set(photo.id, generation);
+    const wasSelected = chosen.current.has(photo.id) ? chosen.current.get(photo.id) : Boolean(photo.isSelected);
+    if (!wasSelected) {
+      chosen.current.set(photo.id, true);
+      selectedCount.current += 1;
+    }
+    pending.current.add(photo.id);
     setError("");
     paintPhoto(photo.id, { selected: true, ...details }, details.coverType);
-    try {
-      const result = await updatePublicPhoto(token, photo.id, details, access);
-      paintPhoto(photo.id, { selected: result.selected, rating: result.rating || 0, coverType: result.coverType || null, notes: result.notes || "" }, details.coverType);
-    } catch (detailError) {
-      setAlbum(previous);
-      setError(detailError.message);
-    } finally {
-      setSaving(false);
-    }
+    enqueue(photo.id, async () => {
+      if (updateGeneration.current.get(photo.id) !== generation) return;
+      try {
+        const result = await updatePublicPhoto(token, photo.id, details, access);
+        if (updateGeneration.current.get(photo.id) !== generation) return;
+        chosen.current.set(photo.id, Boolean(result.selected));
+        savedAt.current.set(photo.id, Date.now());
+        paintPhoto(photo.id, { selected: result.selected, rating: result.rating || 0, coverType: result.coverType || null, notes: result.notes || "" }, details.coverType);
+      } catch (detailError) {
+        if (updateGeneration.current.get(photo.id) !== generation) return;
+        if (!wasSelected) {
+          chosen.current.set(photo.id, false);
+          selectedCount.current = Math.max(0, selectedCount.current - 1);
+        }
+        paintPhoto(photo.id, { selected: wasSelected, rating: photo.rating || 0, coverType: photo.coverType || null, notes: photo.notes || "" });
+        setError(detailError.message);
+      }
+    });
   }
 
   async function confirmSelection(event) {
@@ -403,7 +459,7 @@ export default function ClientSelection({ token }) {
   });
   const selectedPhotos = photos.filter((photo) => photo.isSelected);
 
-  if (phase === "check") return <NexpicCanvas className="grid min-h-screen place-items-center font-sans text-stone-500">Opening gallery…</NexpicCanvas>;
+  if (phase === "check") return <NexpicCanvas className="grid min-h-screen place-items-center font-sans text-stone-500">Opening selection…</NexpicCanvas>;
   if (phase === "code") {
     return (
       <main className="relative grid min-h-screen place-items-center bg-stone-950/90 p-4">
@@ -412,11 +468,11 @@ export default function ClientSelection({ token }) {
         </div>
         <form onSubmit={unlock} className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-2xl">
           <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700"><KeyRound className="size-7" /></div>
-          <h1 className="font-sans text-2xl font-bold text-stone-900">Private photo gallery</h1>
+          <h1 className="font-sans text-2xl font-bold text-stone-900">Private photo selection</h1>
           <p className="mt-1 mb-6 text-xs text-stone-500">Enter the six-digit code from your studio.</p>
           <input id="selection-code" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="Enter access code" className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-center font-mono text-lg tracking-[0.4em] text-stone-900 outline-none focus:ring-2 focus:ring-amber-500" />
           {error ? <p role="alert" className="mt-3 text-sm text-rose-600">{error}</p> : null}
-          <button type="submit" disabled={busy || code.length !== 6} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}Unlock gallery</button>
+          <button type="submit" disabled={busy || code.length !== 6} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}Unlock selection</button>
         </form>
       </main>
     );
@@ -424,7 +480,7 @@ export default function ClientSelection({ token }) {
 
   const locked = album.status === "selected";
   return (
-    <NexpicCanvas className="min-h-screen pb-28 text-stone-900">
+    <NexpicCanvas className="min-h-screen pb-44 text-stone-900 sm:pb-28">
       <header className="border-b border-stone-200 bg-gradient-to-b from-stone-100/80 to-transparent">
         <div className="flex items-center justify-between border-b border-stone-200/70 bg-white/70 px-4 py-2.5 text-xs sm:px-8">
           <span className="font-sans text-sm font-bold tracking-wide">Nexpic · Client selection</span>
@@ -437,7 +493,7 @@ export default function ClientSelection({ token }) {
           <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">{album.clientName}</p>
           <h1 className="font-sans text-3xl font-bold sm:text-4xl">{album.folderName}</h1>
           {album.welcomeMessage ? <p className="mt-2 max-w-2xl text-sm text-stone-600">{album.welcomeMessage}</p> : null}
-          <p className="mt-2 max-w-2xl text-sm text-stone-600">{locked ? `Confirmed${album.rules?.confirmedByName ? ` by ${album.rules.confirmedByName}` : ""}. Ask the studio to reopen the gallery if something must change.` : selectionRuleText(album.rules)}</p>
+          <p className="mt-2 max-w-2xl text-sm text-stone-600">{locked ? `Confirmed${album.rules?.confirmedByName ? ` by ${album.rules.confirmedByName}` : ""}. Ask the studio to reopen the selection if something must change.` : selectionRuleText(album.rules)}</p>
         </div>
       </header>
       {error ? <p role="alert" className="mx-auto mt-4 max-w-[1800px] px-4 text-sm text-rose-600 sm:px-8">{error}</p> : null}
@@ -445,10 +501,10 @@ export default function ClientSelection({ token }) {
       <main className="mx-auto max-w-[1800px] px-3 py-5 sm:px-6">
         {visible.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">{visible.map((photo) => <GalleryPhotoCard key={photo.id} photo={photo} locked={locked} watermark={album.watermark} onToggle={choose} onOpen={rememberZoom} />)}</div> : <div className="py-20 text-center"><Camera className="mx-auto mb-3 size-12 text-stone-300" /><h2 className="font-sans text-xl font-bold text-stone-700">No photographs found</h2><p className="mt-1 text-xs text-stone-400">Try another filter or clear the search.</p></div>}
       </main>
-      {photos.length && !openPhoto ? <GalleryFloatingBar project={project} rules={album.rules} selectedCount={album.selectedCount} totalCount={photos.length} saving={saving} locked={locked} onReview={() => setReviewOpen(true)} onConfirm={() => setConfirmOpen(true)} onSummary={() => setSummaryOpen(true)} /> : null}
-      {openPhoto ? <GalleryLightbox photo={photos.find((item) => item.id === openPhoto.id) || openPhoto} photos={visible.length ? visible : photos} locked={locked} watermark={album.watermark} onClose={closeZoom} onNavigate={rememberZoom} onToggle={choose} onUpdate={update} summary={<GalleryFloatingBar inline project={project} rules={album.rules} selectedCount={album.selectedCount} totalCount={photos.length} saving={saving} locked={locked} onReview={() => { dismissZoom(); setReviewOpen(true); }} onConfirm={() => { dismissZoom(); setConfirmOpen(true); }} onSummary={() => { dismissZoom(); setSummaryOpen(true); }} />} /> : null}
+      {photos.length && !openPhoto ? <GalleryFloatingBar project={project} rules={album.rules} selectedCount={album.selectedCount} totalCount={photos.length} saving={saving} locked={locked} onReview={() => setReviewOpen(true)} onConfirm={() => { if (!saving) setConfirmOpen(true); }} onSummary={() => setSummaryOpen(true)} /> : null}
+      {openPhoto ? <GalleryLightbox photo={photos.find((item) => item.id === openPhoto.id) || openPhoto} photos={visible.length ? visible : photos} locked={locked} watermark={album.watermark} onClose={closeZoom} onNavigate={rememberZoom} onToggle={choose} onUpdate={update} summary={<GalleryFloatingBar inline project={project} rules={album.rules} selectedCount={album.selectedCount} totalCount={photos.length} saving={saving} locked={locked} onReview={() => { dismissZoom(); setReviewOpen(true); }} onConfirm={() => { if (saving) return; dismissZoom(); setConfirmOpen(true); }} onSummary={() => { dismissZoom(); setSummaryOpen(true); }} />} /> : null}
       {extraOpen ? <div className="fixed inset-0 z-40 grid place-items-center bg-stone-950/70 p-4"><div className="w-full max-w-md rounded-2xl bg-white p-6 text-stone-900"><h2 className="font-sans text-xl font-bold">Extra photo selection notice</h2><p className="mt-2 text-sm text-stone-600">Your package includes {album.rules?.includedPhotos} photos. Photos after that are extra{album.rules?.extraSheetPrice ? ` at ₹${album.rules.extraSheetPrice} per sheet` : ""}.</p><div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => { setExtraOpen(false); setPendingPhoto(null); }} className="rounded-xl border px-3 py-2.5 text-sm font-bold"><X className="mr-1 inline size-4 text-rose-500" />Cancel</button><button type="button" onClick={() => { setExtraAllowed(true); setExtraOpen(false); if (pendingPhoto) persist(pendingPhoto, true); setPendingPhoto(null); }} className="rounded-xl bg-amber-700 px-3 py-2.5 text-sm font-bold text-white">Continue</button></div></div></div> : null}
-      {reviewOpen ? <div className="fixed inset-0 z-40 grid place-items-center bg-stone-950/70 p-4"><div className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-6"><div className="flex items-center justify-between"><h2 className="font-sans text-xl font-bold">Review selected photos</h2><button type="button" onClick={() => setReviewOpen(false)} aria-label="Close"><X /></button></div><p className="mt-1 text-xs text-stone-500">You have chosen {selectedPhotos.length} photograph{selectedPhotos.length === 1 ? "" : "s"} for your album.</p><ul className="mt-4 space-y-2 text-sm">{selectedPhotos.map((photo) => <li key={photo.id} className="flex items-center justify-between gap-3 border-b border-stone-100 py-2"><span className="truncate">{photo.originalFilename}</span><span className="shrink-0 text-xs text-stone-500">{photo.rating ? `${photo.rating}★ ` : ""}{photo.coverType || ""}</span></li>)}</ul><div className="mt-4 flex justify-end gap-2 border-t border-stone-100 pt-3"><button type="button" onClick={() => setReviewOpen(false)} className="rounded-xl border px-4 py-2 text-xs font-semibold">Back to gallery</button>{!locked && selectedPhotos.length ? <button type="button" onClick={() => { setReviewOpen(false); setConfirmOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white"><CheckCircle2 className="size-4" />Proceed to final confirmation</button> : null}</div></div></div> : null}
+      {reviewOpen ? <div className="fixed inset-0 z-40 grid place-items-center bg-stone-950/70 p-4"><div className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-6"><div className="flex items-center justify-between"><h2 className="font-sans text-xl font-bold">Review selected photos</h2><button type="button" onClick={() => setReviewOpen(false)} aria-label="Close"><X /></button></div><p className="mt-1 text-xs text-stone-500">You have chosen {selectedPhotos.length} photograph{selectedPhotos.length === 1 ? "" : "s"} for your album.</p><ul className="mt-4 space-y-2 text-sm">{selectedPhotos.map((photo) => <li key={photo.id} className="flex items-center justify-between gap-3 border-b border-stone-100 py-2"><span className="truncate">{photo.originalFilename}</span><span className="shrink-0 text-xs text-stone-500">{photo.rating ? `${photo.rating}★ ` : ""}{photo.coverType || ""}</span></li>)}</ul><div className="mt-4 flex justify-end gap-2 border-t border-stone-100 pt-3"><button type="button" onClick={() => setReviewOpen(false)} className="rounded-xl border px-4 py-2 text-xs font-semibold">Back to gallery</button>{!locked && selectedPhotos.length ? <button type="button" disabled={saving} onClick={() => { if (saving) return; setReviewOpen(false); setConfirmOpen(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 className="size-4" />{saving ? "Saving…" : "Proceed to final confirmation"}</button> : null}</div></div></div> : null}
       {confirmOpen && !summaryOpen ? <ConfirmLock album={album} name={confirmName} notes={confirmNotes} error={confirmError} busy={busy} onName={(value) => { setConfirmName(value); setConfirmError(""); }} onNotes={setConfirmNotes} onClose={() => { setConfirmOpen(false); setConfirmError(""); }} onSubmit={confirmSelection} /> : null}
       {summaryOpen ? <SelectionConfirmed album={album} onClose={() => setSummaryOpen(false)} /> : null}
     </NexpicCanvas>

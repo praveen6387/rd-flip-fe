@@ -93,7 +93,7 @@ export default function SelectionRules({ form, photoCount = 0, onChange }) {
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" />
               <div>
                 <p className="text-xs font-bold">{required <= 0 ? "Total photos required cannot be 0." : `Error: Only ${photoCount} photos uploaded, target cannot exceed ${photoCount}!`}</p>
-                {required > photoCount && photoCount > 0 ? <p className="mt-0.5 text-[11px] text-rose-700">Client gallery cannot have a selection target higher than total uploaded photos.</p> : null}
+                {required > photoCount && photoCount > 0 ? <p className="mt-0.5 text-[11px] text-rose-700">A selection cannot have a target higher than the total uploaded photos.</p> : null}
                 {photoCount > 0 && required > photoCount ? <button type="button" onClick={() => setTarget("requiredPhotos", photoCount)} className="mt-2 rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-bold text-white">Fix: Set to Available Total ({photoCount} Photos)</button> : null}
               </div>
             </div>

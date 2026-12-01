@@ -79,7 +79,7 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
       await deleteAlbum(albumId);
       router.push(ROUTES.dashboardPhotoSelection);
     } catch (error) {
-      toast.error(error.message || "Could not delete the gallery.");
+      toast.error(error.message || "Could not delete the selection.");
       setBusy(false);
     }
   }
@@ -153,8 +153,8 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
         </div>
       </div>
       <div className="flex flex-wrap gap-2 px-3 pb-3">
-        {album.status !== "draft" && <button type="button" disabled={busy} onClick={() => navigator.clipboard.writeText(`${window.location.origin}/photo-selection/${album.shareToken}`).then(() => toast.success("Client link copied")).catch(() => toast.error("Could not copy the link."))} className={viewGold}><Copy className="size-3.5" />Copy gallery link</button>}
-        {album.status !== "draft" && <Link className={viewQuiet} href={`/photo-selection/${album.shareToken}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-3.5" />Open client gallery</Link>}
+        {album.status !== "draft" && <button type="button" disabled={busy} onClick={() => navigator.clipboard.writeText(`${window.location.origin}/photo-selection/${album.shareToken}`).then(() => toast.success("Client link copied")).catch(() => toast.error("Could not copy the link."))} className={viewGold}><Copy className="size-3.5" />Copy selection link</button>}
+        {album.status !== "draft" && <Link className={viewQuiet} href={`/photo-selection/${album.shareToken}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-3.5" />Open client selection</Link>}
         {album.status === "draft" ? <Link className={viewGold} href={`${ROUTES.dashboardPhotoSelectionNew}?album=${album.id}&step=${album.photoCount ? Math.min(5, Math.max(1, album.wizardStep || 2)) : 2}`}>{album.photoCount ? "Resume setup" : "Upload photos"}</Link> : null}
         {selected && <>
           <button type="button" disabled={busy} onClick={() => action(() => reopenAlbum(albumId), "Selection reopened for the client")} className={viewQuiet}>Reopen selection</button>
@@ -199,7 +199,7 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
     {confirmDelete && typeof document !== "undefined" ? createPortal(
       <div className="fixed inset-0 z-50 grid place-items-center bg-[#fdf7f4]/70 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="delete-folder-title">
         <div className="w-full max-w-sm rounded-2xl border border-[#ead8c8] bg-white p-5 text-stone-900 shadow-xl">
-          <h2 id="delete-folder-title" className="text-base font-bold">Delete this gallery?</h2>
+          <h2 id="delete-folder-title" className="text-base font-bold">Delete this selection?</h2>
           <p className="mt-1 text-sm text-stone-600">“{album.folderName}” and its photos will be removed. This cannot be undone.</p>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 disabled:opacity-50">Cancel</button>

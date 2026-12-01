@@ -282,7 +282,7 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
       <div className="mt-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-sans text-lg font-bold text-stone-900">Photo Gallery Manager ({shown.length})</h3>
+            <h3 className="font-sans text-lg font-bold text-stone-900">Photo Selection Manager ({shown.length})</h3>
             <p className="text-xs text-stone-500">{showAll ? "All uploaded photos" : `Photos in ${active}`}</p>
           </div>
           <button type="button" onClick={() => setGalleryOpen((open) => !open)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50" aria-expanded={galleryOpen}>

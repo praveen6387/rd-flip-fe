@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ImageIcon, UploadCloud } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "@/components/auth";
 import { updateSocialLinks, uploadStudioLogo } from "@/lib/api/client/auth";
 import { cn } from "@/lib/cn";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const POSITIONS = [
   { id: "bottom-right", label: "Bottom right" },
@@ -26,27 +27,49 @@ export default function WatermarkSettings({ user, isDark }) {
   const [includeLogo, setIncludeLogo] = useState(Boolean(user?.watermark_logo_url) && user?.watermark_include_logo !== false);
   const [logoUrl, setLogoUrl] = useState(user?.watermark_logo_url || "");
   const [logoPreview, setLogoPreview] = useState(user?.watermark_logo_preview || "");
-  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoFile, setLogoFile] = useState(null);
   const [saving, setSaving] = useState(false);
   const preview = text.trim() || (user?.studio_name ? `© ${user.studio_name}` : "© Studio");
 
-  async function save(event) {
-    event.preventDefault();
+  function showLocalPreview(file) {
+    setLogoPreview((current) => {
+      if (current?.startsWith("blob:")) URL.revokeObjectURL(current);
+      return URL.createObjectURL(file);
+    });
+  }
+
+  async function save() {
+    if (saving) return;
     setSaving(true);
     try {
+      let nextUrl = logoUrl;
+      if (logoFile) {
+        const savedLogo = await uploadStudioLogo(logoFile);
+        nextUrl = savedLogo.imageUrl || "";
+        setLogoUrl(nextUrl);
+        setLogoFile(null);
+      }
       const result = await updateSocialLinks({
         watermark_enabled: enabled,
         watermark_text: text.trim(),
         watermark_position: position,
         watermark_opacity: opacity,
-        watermark_include_logo: Boolean(enabled && includeLogo && logoUrl),
-        watermark_logo_url: logoUrl,
+        watermark_include_logo: Boolean(enabled && includeLogo && nextUrl),
+        watermark_logo_url: nextUrl,
       });
       if (result.data?.user) {
         applyUser(result.data.user);
-        setLogoPreview(result.data.user.watermark_logo_preview || logoPreview);
+        const savedPreview = result.data.user.watermark_logo_preview;
+        const savedUrl = result.data.user.watermark_logo_url;
+        if (typeof savedUrl === "string") setLogoUrl(savedUrl);
+        if (typeof savedPreview === "string" && savedPreview) {
+          setLogoPreview((current) => {
+            if (current?.startsWith("blob:") && current !== savedPreview) URL.revokeObjectURL(current);
+            return savedPreview;
+          });
+        }
       }
-      toast.success("Watermark saved to your profile");
+      toast.success("Watermark saved");
     } catch (error) {
       toast.error(error.message || "Could not save the watermark.");
     } finally {
@@ -54,73 +77,94 @@ export default function WatermarkSettings({ user, isDark }) {
     }
   }
 
-  async function chooseLogo(event) {
+  function chooseLogo(event) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
-    setLogoBusy(true);
-    try {
-      const saved = await uploadStudioLogo(file);
-      setLogoUrl(saved.imageUrl || "");
-      setLogoPreview(URL.createObjectURL(file));
-      setIncludeLogo(true);
-    } catch (error) {
-      toast.error(error.message || "Could not upload the studio logo.");
-    } finally {
-      setLogoBusy(false);
-    }
+    if (!file || saving) return;
+    setLogoFile(file);
+    showLocalPreview(file);
+    setIncludeLogo(true);
+  }
+
+  function removeLogo() {
+    if (saving) return;
+    setLogoFile(null);
+    setIncludeLogo(false);
+    setLogoUrl("");
+    setLogoPreview((current) => {
+      if (current?.startsWith("blob:")) URL.revokeObjectURL(current);
+      return "";
+    });
   }
 
   return (
-    <form onSubmit={save} className={cn("space-y-4 rounded-[1.6rem] border p-4 backdrop-blur-xl sm:p-5", isDark ? "border-white/10 bg-white/8" : "border-white/50 bg-white/25 shadow-[0_8px_32px_-24px_rgba(80,90,140,0.4)]")}>
+    <div className={cn("space-y-4 rounded-[1.6rem] border p-4 backdrop-blur-xl sm:p-5", isDark ? "border-white/10 bg-white/8" : "border-white/50 bg-white/25 shadow-[0_8px_32px_-24px_rgba(80,90,140,0.4)]")}>
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className={cn("font-serif text-lg font-bold", isDark ? "text-white" : "text-stone-900")}>Photo watermark</h3>
-          <p className={cn("text-xs", isDark ? "text-stone-400" : "text-stone-500")}>Saved on your profile and shown across client selection photos.</p>
+          <p className={cn("text-xs", isDark ? "text-stone-400" : "text-stone-500")}>Fill the text and logo, then save. Logos are reduced to 100 KB.</p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold">
           <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
           {enabled ? "Active" : "Off"}
         </label>
       </div>
-      <label className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
-        Watermark text
-        <input value={text} disabled={!enabled} onChange={(event) => setText(event.target.value)} maxLength={120} placeholder={user?.studio_name ? `© ${user.studio_name}` : "© Studio name"} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-stone-900 outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-50" />
-      </label>
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white/70 p-3">
-        <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-stone-900">{logoPreview ? <img src={logoPreview} alt="Studio logo" className="h-full w-full object-contain p-1" /> : <ImageIcon className="size-5 text-stone-500" />}</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold text-stone-800">Studio logo</p>
-          <p className="text-[11px] text-stone-500">Shown with the text watermark. PNG, JPG, or WebP up to 2 MB.</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <label className={`inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-700 px-3 py-1.5 text-[11px] font-bold text-white ${logoBusy ? "opacity-50" : ""}`}>
-              <UploadCloud className="size-3.5" />{logoBusy ? "Uploading…" : "Upload logo"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" disabled={logoBusy} onChange={chooseLogo} className="hidden" />
-            </label>
-            {logoUrl ? <button type="button" onClick={() => { setLogoUrl(""); setLogoPreview(""); setIncludeLogo(false); }} className="text-[11px] font-semibold text-rose-700">Remove</button> : null}
-            <label className={`flex items-center gap-2 text-xs font-medium ${logoUrl && enabled ? "text-stone-800" : "text-stone-400"}`}>
-              <input type="checkbox" checked={includeLogo && Boolean(logoUrl)} disabled={!logoUrl || !enabled} onChange={(event) => setIncludeLogo(event.target.checked)} />
-              Show logo
-            </label>
-          </div>
+      <div className="grid items-stretch gap-3 sm:grid-cols-2">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
+          Watermark text
+          <input value={text} disabled={!enabled} onChange={(event) => setText(event.target.value)} maxLength={120} placeholder={user?.studio_name ? `© ${user.studio_name}` : "© Studio name"} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-stone-900 outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-50" />
+        </label>
+        <div className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+          <label htmlFor="watermark-logo-file">
+            Water logo <span className="font-normal normal-case tracking-normal">(PNG, JPG, or WebP, reduced to 100 KB)</span>
+          </label>
+          <span className="mt-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2 normal-case tracking-normal">
+            {logoPreview ? <img src={logoPreview} alt="" className="size-7 shrink-0 object-contain" /> : null}
+            <input id="watermark-logo-file" type="file" accept="image/png,image/jpeg,image/webp" disabled={!enabled || saving} onChange={chooseLogo} className="min-w-0 flex-1 text-sm font-normal text-stone-900 file:mr-3 file:rounded-lg file:border-0 file:bg-amber-700 file:px-3 file:py-1 file:text-[11px] file:font-bold file:text-white disabled:opacity-50" />
+            {logoPreview || logoUrl ? (
+              <>
+                <span className="flex shrink-0 overflow-hidden rounded-lg border border-stone-200">
+                  <button type="button" disabled={!enabled || saving} onClick={() => setIncludeLogo(true)} className={`px-2 py-1 text-[11px] font-bold disabled:opacity-50 ${includeLogo ? "bg-amber-700 text-white" : "bg-white text-stone-500"}`}>View</button>
+                  <button type="button" disabled={!enabled || saving} onClick={() => setIncludeLogo(false)} className={`px-2 py-1 text-[11px] font-bold disabled:opacity-50 ${includeLogo ? "bg-white text-stone-500" : "bg-stone-800 text-white"}`}>Hide</button>
+                </span>
+                <button type="button" disabled={saving} onClick={removeLogo} className="shrink-0 text-[11px] font-semibold text-rose-700 disabled:opacity-50">Remove</button>
+              </>
+            ) : null}
+          </span>
         </div>
       </div>
-      <div>
-        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500">Position</p>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {POSITIONS.map((item) => <button key={item.id} type="button" disabled={!enabled} onClick={() => setPosition(item.id)} className={`rounded-xl border px-3 py-2 text-left text-xs font-medium ${position === item.id && enabled ? "border-amber-500 bg-amber-50 text-amber-900" : "border-stone-200 text-stone-600"} disabled:opacity-50`}>{item.label}</button>)}
-        </div>
+      <div className="grid grid-cols-2 gap-3">
+        <FieldSelect label="Position" value={position} disabled={!enabled} onValueChange={setPosition} options={POSITIONS.map((item) => ({ value: item.id, label: item.label }))} />
+        <FieldSelect label="Opacity" value={String(opacity)} disabled={!enabled} onValueChange={(value) => setOpacity(Number(value))} options={OPACITIES.map((value) => ({ value: String(value), label: `${Math.round(value * 100)}%` }))} />
       </div>
-      <div>
-        <div className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-stone-500"><span>Opacity</span><span className="font-mono text-amber-700">{Math.round(opacity * 100)}%</span></div>
-        <div className="flex gap-1.5">{OPACITIES.map((value) => <button key={value} type="button" disabled={!enabled} onClick={() => setOpacity(value)} className={`flex-1 rounded-lg py-1.5 text-[11px] font-bold ${Math.round(opacity * 100) === Math.round(value * 100) ? "bg-amber-600 text-white" : "border border-stone-200 bg-stone-100 text-stone-700"} disabled:opacity-40`}>{Math.round(value * 100)}%</button>)}</div>
-      </div>
-      <div className="relative grid h-40 place-items-center overflow-hidden rounded-2xl bg-gradient-to-tr from-amber-950 via-stone-900 to-rose-950 text-center text-white sm:h-48">
+      <div className="relative grid h-40 w-full place-items-center overflow-hidden rounded-2xl bg-gradient-to-tr from-amber-950 via-stone-900 to-rose-950 text-center text-white sm:mr-auto sm:h-48 sm:w-1/2">
         <div><p className="font-serif text-sm font-bold sm:text-base">Wedding couple portrait</p><p className="font-mono text-[10px] tracking-widest text-amber-200/70">DSC_0411.JPG</p></div>
         {enabled ? <Preview text={preview} logo={includeLogo ? logoPreview : ""} position={position} opacity={opacity} /> : null}
       </div>
-      <button type="submit" disabled={saving} className="rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{saving ? "Saving…" : "Save watermark"}</button>
-    </form>
+      <div className="flex justify-end">
+        <button type="button" disabled={saving} onClick={save} className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{saving ? <Loader2 className="size-3.5 animate-spin" /> : null}{saving ? "Saving…" : "Save watermark"}</button>
+      </div>
+    </div>
+  );
+}
+
+function FieldSelect({ label, value, onValueChange, disabled, options }) {
+  return (
+    <label className="block text-xs font-semibold uppercase tracking-wider text-stone-500">
+      {label}
+      <Select value={value} onValueChange={onValueChange} disabled={disabled}>
+        <SelectTrigger className="mt-1.5 h-auto w-full rounded-xl border-stone-200 bg-white px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-stone-900 shadow-none focus-visible:border-amber-500 focus-visible:ring-2 focus-visible:ring-amber-500/30 disabled:opacity-50">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start" className="rounded-xl border border-stone-200 bg-white p-1 text-stone-900 shadow-lg ring-stone-200">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value} className="cursor-pointer rounded-lg py-2 pr-8 pl-2.5 text-sm focus:bg-amber-50 focus:text-amber-950">
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
   );
 }
 
