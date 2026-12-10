@@ -55,7 +55,10 @@ export default function Plans({ plans = [], error }) {
   const { isDark } = useDashboardTheme();
   const { user, refreshUser } = useAuth();
   const [buyingPlanId, setBuyingPlanId] = useState(null);
+  const [product, setProduct] = useState("flipbook");
   const activePlans = plans.filter((plan) => plan.is_active !== false);
+  const sections = plansByProduct(activePlans);
+  const active = sections.find((section) => section.id === product) || sections[0];
 
   async function handleBuyNow(plan) {
     if (!plan?.id || buyingPlanId != null) return;
@@ -142,27 +145,34 @@ export default function Plans({ plans = [], error }) {
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
-          {plansByProduct(activePlans).map((section) => (
-            <section key={section.id}>
-              <h2
-                className={cn(
-                  "font-heading text-2xl tracking-tight",
-                  isDark ? "text-white" : "text-slate-900"
-                )}
-              >
-                {section.title}
-              </h2>
-              <p
-                className={cn(
-                  "mt-1 text-sm",
-                  isDark ? "text-slate-400" : "text-slate-500"
-                )}
-              >
-                {section.description}
-              </p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {section.plans.map((plan) => {
+        <div>
+          <div className="flex justify-center">
+            <div className={cn("inline-flex items-center gap-1 rounded-full border p-1", isDark ? "border-white/15 bg-white/10" : "border-stone-200 bg-white shadow-sm")}>
+              {sections.map((section) => {
+                const selected = section.id === active.id;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => setProduct(section.id)}
+                    className={cn(
+                      "rounded-full px-4 py-2 text-sm font-semibold transition",
+                      selected
+                        ? "bg-linear-to-r from-sky-500 to-rose-500 text-white shadow-sm"
+                        : isDark
+                          ? "text-slate-200 hover:bg-white/10"
+                          : "text-slate-700 hover:bg-stone-50"
+                    )}
+                  >
+                    {section.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className={cn("mt-3 text-center text-sm", isDark ? "text-slate-400" : "text-slate-500")}>{active.description}</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {active.plans.map((plan) => {
             const credits = Number(plan.credit) || 0;
             const days = Number(plan.validity_days) || 0;
             const isBuying = buyingPlanId === plan.id;
@@ -287,9 +297,7 @@ export default function Plans({ plans = [], error }) {
               </article>
             );
           })}
-              </div>
-            </section>
-          ))}
+          </div>
         </div>
       )}
     </PagePanel>
