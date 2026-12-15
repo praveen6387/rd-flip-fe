@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Calendar, Camera, CheckCircle2, Heart, IndianRupee, KeyRound, Loader2, Lock, MessageSquare, Sparkles, User, Users, X } from "lucide-react";
-import { confirmPublicSelection, getPublicAlbum, syncPublicSelection, togglePublicPhoto, updatePublicPhoto } from "@/lib/photo-selection/store";
+import { confirmPublicSelection, getPublicAlbum, requestSelectionReopen, syncPublicSelection, togglePublicPhoto, updatePublicPhoto } from "@/lib/photo-selection/store";
 import { grantedSelection, grantSelection } from "@/lib/photo-selection/grant";
 import { clientSelectBlock, selectionQuote, selectionRuleText } from "@/lib/photo-selection/rules";
 import GalleryPhotoCard from "../Gallery/PhotoCard";
@@ -155,6 +155,46 @@ function SelectionConfirmed({ album, onClose }) {
   );
 }
 
+function deadlineLabel(value) {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function DeadlineClosed({ album, access, token, onUpdated }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const deadline = deadlineLabel(album.selectionDeadline);
+
+  async function requestReopen() {
+    setBusy(true);
+    setError("");
+    try {
+      onUpdated(await requestSelectionReopen(token, access));
+    } catch (requestError) {
+      setError(requestError.message || "Could not send the request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <NexpicCanvas className="grid min-h-screen place-items-center px-4 text-stone-900">
+      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xl">
+        <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">Couple</p>
+        <h1 className="mt-1 font-sans text-3xl font-bold">{album.folderName}</h1>
+        {album.studio?.studioName ? <p className="mt-2 text-sm text-stone-500">{album.studio.studioName}</p> : null}
+        <div className="mx-auto mt-5 grid size-14 place-items-center rounded-2xl bg-rose-50 text-rose-600"><Calendar className="size-7" /></div>
+        <h2 className="mt-3 font-sans text-xl font-bold">Selection deadline has passed</h2>
+        <p className="mt-2 text-sm text-stone-600">The deadline{deadline ? ` of ${deadline}` : ""} is over, so photos cannot be selected. Ask the studio to reopen this selection.</p>
+        {album.reopenRequested ? <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-sm font-medium text-emerald-800">Your request has been sent. The studio can extend the deadline, then you can open the photos again.</p> : <button type="button" disabled={busy} onClick={requestReopen} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : null}Request to reopen</button>}
+        {error ? <p role="alert" className="mt-3 text-sm text-rose-600">{error}</p> : null}
+      </div>
+    </NexpicCanvas>
+  );
+}
+
 export default function ClientSelection({ token }) {
   const [phase, setPhase] = useState("check");
   const [album, setAlbum] = useState(null);
@@ -229,7 +269,7 @@ export default function ClientSelection({ token }) {
   }, [token]);
 
   useEffect(() => {
-    if (phase !== "photos" || !access) return undefined;
+    if (phase !== "photos" || !access || (album?.deadlinePassed && album.status !== "selected")) return undefined;
     let active = true;
     let pulling = null;
     function pull() {
@@ -277,7 +317,7 @@ export default function ClientSelection({ token }) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [phase, access, token]);
+  }, [phase, access, token, album?.deadlinePassed, album?.status]);
 
   async function unlock(event) {
     event.preventDefault();
@@ -480,6 +520,10 @@ export default function ClientSelection({ token }) {
         </form>
       </main>
     );
+  }
+
+  if (album?.deadlinePassed && album.status !== "selected") {
+    return <DeadlineClosed album={album} access={access} token={token} onUpdated={setAlbum} />;
   }
 
   const locked = album.status === "selected";

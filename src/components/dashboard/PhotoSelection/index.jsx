@@ -11,7 +11,7 @@ import { useDashboardTheme } from "@/lib/dashboard/ThemeProvider";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/cn";
 import { formatSelectionDate, selectionPanel, selectionStage, selectionStatus, clientShareMessage } from "./_builder/panel";
-import { deleteAlbum, getAlbum } from "@/lib/photo-selection/store";
+import { deleteAlbum, extendSelectionDeadline, getAlbum } from "@/lib/photo-selection/store";
 import { downloadLocalOriginals } from "@/lib/photo-selection/originals";
 import { useAuth } from "@/components/auth";
 import NexpicCanvas from "./_builder/NexpicCanvas";
@@ -32,6 +32,7 @@ export default function PhotoSelection({ albums = [], error = null }) {
     return haystack.includes(query.trim().toLowerCase()) && (stage === "All" || selectionStage(album) === stage);
   });
   const draft = albums.find((album) => album.status === "draft");
+  const reopen = albums.find((album) => album.reopenRequested);
 
   return (
     <NexpicCanvas bleed>
@@ -82,8 +83,10 @@ export default function PhotoSelection({ albums = [], error = null }) {
               </div>
             </div>
           ) : null}
+          {draft && stage !== "Draft" || reopen ? (
+            <div className="flex w-full shrink-0 flex-col gap-2 lg:mb-1 lg:w-auto lg:max-w-sm">
           {draft && stage !== "Draft" ? (
-            <div role="status" aria-live="polite" className="flex w-full shrink-0 items-center gap-2.5 rounded-2xl border border-amber-400 bg-gradient-to-r from-amber-50 via-[#fff6ea] to-[#ffe7c2] px-3 py-2 shadow-[0_0_0_3px_rgba(245,158,11,0.16),0_12px_28px_-16px_rgba(180,83,9,0.55)] lg:mb-1 lg:w-auto lg:max-w-sm">
+            <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-2xl border border-amber-400 bg-gradient-to-r from-amber-50 via-[#fff6ea] to-[#ffe7c2] px-3 py-2 shadow-[0_0_0_3px_rgba(245,158,11,0.16),0_12px_28px_-16px_rgba(180,83,9,0.55)]">
               <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-amber-500 text-white shadow-sm">
                 <Bell className="size-3.5" />
                 <span className="absolute -top-0.5 -right-0.5 flex size-2.5">
@@ -101,6 +104,17 @@ export default function PhotoSelection({ albums = [], error = null }) {
               <Link href={setupHref(draft)} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm">Resume <ArrowRight className="size-3" /></Link>
             </div>
           ) : null}
+          {reopen ? (
+            <div role="status" aria-live="polite" className="flex items-center gap-2.5 rounded-2xl border border-rose-300 bg-rose-50 px-3 py-2 shadow-sm">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rose-500 text-white"><Calendar className="size-3.5" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] leading-tight font-bold text-rose-950">{reopen.folderName}</p>
+                <p className="truncate text-[11px] text-rose-800">Client asked to reopen this selection</p>
+              </div>
+            </div>
+          ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -108,7 +122,7 @@ export default function PhotoSelection({ albums = [], error = null }) {
 
       {status === "ready" && visibleAlbums.length > 0 ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleAlbums.map((album) => <GalleryCard key={album.id} album={album} onDeleted={() => router.refresh()} />)}
+          {visibleAlbums.map((album) => <GalleryCard key={album.id} album={album} onDeleted={() => router.refresh()} onChanged={() => router.refresh()} />)}
         </div>
       ) : null}
     </PagePanel>
@@ -135,7 +149,12 @@ function eventLabel(value) {
   return date.toLocaleDateString("en-US", { month: "long", day: "2-digit", year: "numeric" });
 }
 
-function GalleryCard({ album, onDeleted }) {
+function localToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function GalleryCard({ album, onDeleted, onChanged }) {
   const { user } = useAuth();
   const [copied, setCopied] = useState(false);
   const [showCode, setShowCode] = useState(false);
@@ -143,6 +162,11 @@ function GalleryCard({ album, onDeleted }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [deadlineValue, setDeadlineValue] = useState(album.selectionDeadline || "");
+  const [reopenRequested, setReopenRequested] = useState(Boolean(album.reopenRequested));
+  const [deadlinePassed, setDeadlinePassed] = useState(Boolean(album.deadlinePassed));
+  const [nextDeadline, setNextDeadline] = useState("");
+  const [extending, setExtending] = useState(false);
   const locked = album.status === "selected";
   const stage = selectionStage(album);
   const folderStatus = selectionStatus(album);
@@ -207,7 +231,7 @@ function GalleryCard({ album, onDeleted }) {
     { label: "Client", value: album.clientName || "Not set", icon: User },
     ...(phone ? [{ label: "Mobile" }] : []),
     { label: "Event", value: eventLabel(album.eventDate), icon: Calendar },
-    ...(album.selectionDeadline ? [{ label: "Deadline", value: eventLabel(album.selectionDeadline), icon: Clock, accent: true }] : []),
+    ...(deadlineValue ? [{ label: "Deadline", value: `${eventLabel(deadlineValue)}${deadlinePassed ? " · Passed" : ""}`, icon: Clock, accent: true, passed: deadlinePassed }] : []),
   ];
 
   return (
@@ -237,11 +261,11 @@ function GalleryCard({ album, onDeleted }) {
               const Icon = row.icon;
               return (
                 <li key={row.label} className="flex items-center gap-2">
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-md ${row.accent ? "bg-amber-100 text-amber-700" : "bg-[#f8efe6] text-[#9a7040]"}`}>
+                  <span className={`grid size-5 shrink-0 place-items-center rounded-md ${row.passed ? "bg-rose-100 text-rose-700" : row.accent ? "bg-amber-100 text-amber-700" : "bg-[#f8efe6] text-[#9a7040]"}`}>
                     {row.label === "Status" ? <span className={`size-1.5 rounded-full ${statusDot}`} /> : <Icon className="size-3" />}
                   </span>
                   <span className="w-14 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">{row.label}</span>
-                  <span className={`truncate text-xs font-medium ${row.accent ? "text-amber-800" : "text-stone-800"}`}>{row.value}</span>
+                  <span className={`truncate text-xs font-medium ${row.passed ? "text-rose-700" : row.accent ? "text-amber-800" : "text-stone-800"}`}>{row.value}</span>
                 </li>
               );
             })}
@@ -254,6 +278,32 @@ function GalleryCard({ album, onDeleted }) {
               </span>
             </li>
           </ul>
+          {reopenRequested ? (
+            <form className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2" onSubmit={async (event) => {
+              event.preventDefault();
+              if (extending || !nextDeadline || nextDeadline < localToday()) return;
+              setExtending(true);
+              try {
+                const saved = await extendSelectionDeadline(album.id, nextDeadline);
+                setDeadlineValue(saved.selectionDeadline || nextDeadline);
+                setDeadlinePassed(Boolean(saved.deadlinePassed));
+                setReopenRequested(Boolean(saved.reopenRequested));
+                setNextDeadline("");
+                toast.success("Deadline extended. The client can open the selection again.");
+                onChanged?.();
+              } catch (error) {
+                toast.error(error.message || "Could not extend the deadline.");
+              } finally {
+                setExtending(false);
+              }
+            }}>
+              <p className="text-[11px] font-bold text-rose-800">Client asked to reopen this selection</p>
+              <div className="mt-1.5 flex gap-1.5">
+                <input type="date" required min={localToday()} value={nextDeadline} onChange={(event) => setNextDeadline(event.target.value)} className="min-w-0 flex-1 rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px]" />
+                <button type="submit" disabled={extending} className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-60">{extending ? <Loader2 className="size-3 animate-spin" /> : null}Extend</button>
+              </div>
+            </form>
+          ) : null}
           <div className="mb-2 rounded-lg bg-[#fbf6f1] px-2.5 py-1.5">
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
               <span className="text-[#a67c52]">Selected <span className="font-semibold text-stone-800">{album.selectedCount || 0}</span>{rulesConfigured && mode === "FIXED" ? <span> of {album.rules.requiredPhotos}</span> : rulesConfigured && mode === "MIN_EXTRA" ? <span> of {album.rules.includedPhotos}</span> : totalPhotos > 0 ? <span> of {totalPhotos}</span> : null}</span>

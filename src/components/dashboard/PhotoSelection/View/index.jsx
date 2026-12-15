@@ -9,7 +9,7 @@ import PagePanel from "@/components/dashboard/_builder/PagePanel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useDashboardTheme } from "@/lib/dashboard/ThemeProvider";
-import { getAlbum, deleteAlbum, removePhoto, reopenAlbum } from "@/lib/photo-selection/store";
+import { getAlbum, deleteAlbum, extendSelectionDeadline, removePhoto, reopenAlbum } from "@/lib/photo-selection/store";
 import { downloadLocalOriginals } from "@/lib/photo-selection/originals";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/cn";
@@ -25,6 +25,18 @@ const viewDanger = "inline-flex h-9 items-center gap-1.5 rounded-lg border borde
 
 function folderChip(active, small) {
   return `rounded-full px-3 whitespace-nowrap font-semibold ${small ? "py-1 text-[11px]" : "py-1.5 text-xs"} ${active ? "bg-amber-700 text-white" : "border border-[#ead8c8] bg-white text-[#6b5344]"}`;
+}
+
+function localToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function deadlineLabel(value) {
+  if (!value) return "Not set";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "Not set";
+  return date.toLocaleDateString("en-US", { month: "long", day: "2-digit", year: "numeric" });
 }
 
 function viewPhone(value) {
@@ -65,6 +77,7 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
   const [folder, setFolder] = useState("All");
   const [nested, setNested] = useState("All");
   const [picked, setPicked] = useState(initialAlbum?.status === "selected" ? "selected" : "all");
+  const [nextDeadline, setNextDeadline] = useState("");
   const filterTouched = useRef(false);
   const categories = useMemo(() => [...new Set((album?.photos || []).map((photo) => photo.category).filter(Boolean))], [album]);
   const subfolders = useMemo(() => [...new Set((album?.photos || []).filter((photo) => folder === "All" || photo.category === folder).map((photo) => photo.subfolder).filter(Boolean))], [album, folder]);
@@ -147,6 +160,32 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
             <p className="truncate text-sm font-semibold text-stone-800" title={value}>{value}</p>
           </div>
         ))}
+        {album.selectionDeadline ? (
+          <div className={`col-span-2 rounded-xl px-3 py-2 ${album.deadlinePassed ? "border border-rose-200 bg-rose-50" : "bg-[#fbf6f1]"}`}>
+            <p className={`text-[10px] font-semibold tracking-[0.12em] uppercase ${album.deadlinePassed ? "text-rose-700" : "text-[#b08968]"}`}>Deadline</p>
+            <p className="text-sm font-semibold text-stone-800">{deadlineLabel(album.selectionDeadline)}{album.deadlinePassed ? " · Passed" : ""}</p>
+            {album.reopenRequested ? <p className="text-[11px] font-bold text-rose-800">Client asked to reopen this selection</p> : null}
+            {album.deadlinePassed ? (
+              <form className="mt-2 flex flex-wrap gap-2" onSubmit={async (event) => {
+                event.preventDefault();
+                if (busy || !nextDeadline || nextDeadline < localToday()) return;
+                setBusy(true);
+                try {
+                  setAlbum(await extendSelectionDeadline(albumId, nextDeadline));
+                  setNextDeadline("");
+                  toast.success("Deadline extended. The client can open the selection again.");
+                } catch (extendError) {
+                  toast.error(extendError.message || "Could not extend the deadline.");
+                } finally {
+                  setBusy(false);
+                }
+              }}>
+                <input type="date" required min={localToday()} value={nextDeadline} onChange={(event) => setNextDeadline(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs" />
+                {nextDeadline ? <button type="submit" disabled={busy} className="inline-flex h-9 items-center rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">{busy ? <Loader2 className="size-3.5 animate-spin" /> : null}Extend</button> : null}
+              </form>
+            ) : null}
+          </div>
+        ) : null}
         <div className="col-span-2 rounded-xl bg-[#fbf6f1] px-3 py-2">
           <p className="text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Selection</p>
           <p className="text-sm font-semibold text-stone-800">{`${selectionRuleText(album.rules)}${album.rules?.confirmedByName ? ` Confirmed by ${album.rules.confirmedByName}.` : ""}${album.status === "selected" && album.rules?.totalExtraCharge > 0 ? ` Extra quote ₹${album.rules.totalExtraCharge}.` : ""}`}</p>

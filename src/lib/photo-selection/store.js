@@ -129,6 +129,12 @@ export async function confirmPublicSelection(token, details, access = {}) {
 export async function syncPublicSelection(token, access = {}) {
   return request(`${root}public/${token}/sync/`, withSelectionAccess({ cache: "no-store" }, access), true);
 }
+export async function requestSelectionReopen(token, access = {}) {
+  return (await request(`${root}public/${token}/reopen-request/`, withSelectionAccess(json({}), access), true)).album;
+}
+export async function extendSelectionDeadline(id, selectionDeadline) {
+  return (await request(`${root}${id}/`, json({ action: "extendDeadline", selectionDeadline }))).album;
+}
 export async function reopenAlbum(id) {
   return (await request(`${root}${id}/`, json({ action: "reopen" }))).album;
 }

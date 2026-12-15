@@ -128,7 +128,7 @@ export default function PhotoSelectionCreate() {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get("album");
   const requestedStep = Number(searchParams.get("step") || 0);
-  const { user, ready } = useAuth();
+  const { user, ready, refreshUser } = useAuth();
   const [step, setStep] = useState(1);
   const [albumId, setAlbumId] = useState(resumeId);
   const [form, setForm] = useState(emptyForm);
@@ -282,7 +282,15 @@ export default function PhotoSelectionCreate() {
     const body = payload(nextStep);
     if (/^\d{6}$/.test(accessCode)) body.accessCode = accessCode;
     assertSavable(nextStep);
-    const album = albumId ? await saveDraft(albumId, body) : await createDraft(body);
+    const creating = !albumId;
+    const album = creating ? await createDraft(body) : await saveDraft(albumId, body);
+    if (creating) {
+      try {
+        await refreshUser();
+      } catch {
+        // The folder is already saved. The header updates on the next account refresh.
+      }
+    }
     setAlbumId(album.id);
     const savedCode = album.accessCode || (/^\d{6}$/.test(accessCode) ? accessCode : "");
     setAccessCode(savedCode);
