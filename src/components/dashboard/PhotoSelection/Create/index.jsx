@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, Calendar, Check, ChevronLeft, Clock, Eye, Heart, ImageIcon, Loader2, Mail, Pencil, Phone, Send, Shield, Sparkles, Target, Type, UploadCloud, User, X } from "lucide-react";
+import { ArrowRight, Calendar, Check, ChevronLeft, Clock, Download, Eye, Heart, ImageIcon, Loader2, Mail, Pencil, Phone, Send, Shield, Sparkles, Target, Type, UploadCloud, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PagePanel from "@/components/dashboard/_builder/PagePanel";
 import { useAuth } from "@/components/auth";
@@ -45,7 +45,7 @@ const STEPS = [
 ];
 
 const emptyForm = {
-  folderName: "", clientName: "", phone: "", whatsapp: "", clientEmail: "", eventDate: "", selectionDeadline: "", photographerNotes: "", welcomeMessage: "", originalFolderPath: "",
+  folderName: "", clientName: "", phone: "", whatsapp: "", clientEmail: "", eventDate: "", selectionDeadline: "", photographerNotes: "", welcomeMessage: "", clientDownloadEnabled: true, originalFolderPath: "",
   selectionMode: "UNLIMITED", requiredPhotos: "", includedPhotos: "", allowExtraPhotos: true, strictLimit: false,
   maxSelectionLimit: "", photosPerSheet: 4, includedSheets: 25, enableExtraPhotoPricing: false, extraPhotoPrice: 50,
   enableExtraSheetPricing: false, extraSheetPrice: 300,
@@ -78,6 +78,7 @@ function comparableForm(source) {
     selectionDeadline: source.selectionDeadline || "",
     photographerNotes: String(source.photographerNotes || ""),
     welcomeMessage: String(source.welcomeMessage || ""),
+    clientDownloadEnabled: source.clientDownloadEnabled !== false,
     originalFolderPath: String(source.originalFolderPath || ""),
     selectionMode: source.selectionMode || "UNLIMITED",
     requiredPhotos: Number(source.requiredPhotos) || 0,
@@ -107,6 +108,7 @@ function formFromAlbum(album) {
     selectionDeadline: album.selectionDeadline || "",
     photographerNotes: album.photographerNotes || "",
     welcomeMessage: album.welcomeMessage || "",
+    clientDownloadEnabled: album.clientDownloadEnabled !== false,
     originalFolderPath: album.originalFolderPath || "",
     selectionMode: album.selectionMode || album.rules?.selectionMode || "UNLIMITED",
     requiredPhotos: (album.selectionMode || album.rules?.selectionMode || "UNLIMITED") === "UNLIMITED" ? "" : (album.requiredPhotos ?? album.rules?.requiredPhotos ?? ""),
@@ -562,6 +564,7 @@ export default function PhotoSelectionCreate() {
               onCode={setAccessCode}
               onDeadline={(value) => { if (value && value < localOffsetDate(0)) return; change("selectionDeadline", value); }}
               onWelcome={(value) => change("welcomeMessage", value)}
+              onDownload={(value) => change("clientDownloadEnabled", value)}
               onUpdate={updateShare}
             />
           ) : null}
@@ -576,6 +579,7 @@ export default function PhotoSelectionCreate() {
                   { icon: Target, label: "Selection", value: form.selectionMode === "FIXED" ? `Fixed · ${form.requiredPhotos}` : form.selectionMode === "MIN_EXTRA" ? `Included ${form.includedPhotos}` : "Unlimited" },
                   { icon: Shield, label: "Access code", value: accessCode || "Created with the draft" },
                   { icon: Calendar, label: "Deadline", value: form.selectionDeadline || "Not set" },
+                  { icon: Download, label: "Client download", value: form.clientDownloadEnabled === false ? "Hidden" : "Shown" },
                 ].map((item) => (
                   <div key={item.label} className="flex items-center gap-2.5 rounded-xl bg-[#fbf6f1] px-3 py-2">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#8f6834]"><item.icon className="size-3.5" /></span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, KeyRound, Loader2 } from "lucide-react";
+import { Calendar, Download, KeyRound, Loader2 } from "lucide-react";
 
 function todayInputDate() {
   const date = new Date();
@@ -9,7 +9,7 @@ function todayInputDate() {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export default function GalleryAccess({ form, accessCode, updating, saving, onCode, onDeadline, onWelcome, onUpdate }) {
+export default function GalleryAccess({ form, accessCode, updating, saving, onCode, onDeadline, onWelcome, onDownload, onUpdate }) {
   const today = todayInputDate();
   return (
     <div className="space-y-4">
@@ -29,6 +29,20 @@ export default function GalleryAccess({ form, accessCode, updating, saving, onCo
             <span className="mb-1 flex items-center gap-1 text-[10px] font-bold tracking-wider text-stone-500 uppercase"><Calendar className="size-3" />Selection deadline</span>
             <input type="date" min={today} value={form.selectionDeadline || ""} onChange={(event) => { const value = event.target.value; if (value && value < today) { event.target.value = form.selectionDeadline && form.selectionDeadline >= today ? form.selectionDeadline : ""; return; } onDeadline(value); }} className="w-full text-xs outline-none" />
           </label>
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-3 py-2">
+          <span>
+            <span className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-stone-500 uppercase"><Download className="size-3" />Client download</span>
+            <span className="mt-0.5 block text-[11px] font-normal text-stone-500">Show or hide the download button when the client opens a photo.</span>
+          </span>
+          <span className="inline-flex shrink-0 rounded-full border border-stone-200 bg-stone-50 p-0.5">
+            {[{ label: "Show", value: true }, { label: "Hide", value: false }].map((option) => {
+              const selected = (form.clientDownloadEnabled !== false) === option.value;
+              return (
+                <button key={option.label} type="button" onClick={() => onDownload(option.value)} className={`rounded-full px-3 py-1 text-[11px] font-bold ${selected ? "bg-amber-700 text-white" : "text-stone-600"}`}>{option.label}</button>
+              );
+            })}
+          </span>
         </div>
       </div>
       <label className="block text-xs font-bold text-stone-700">Welcome message

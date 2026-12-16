@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Download, Heart, Loader2, Star, X } from "lu
 import Watermark from "./Watermark";
 import { rotationClass } from "./rotation";
 
-export default function GalleryLightbox({ photo, photos, locked, watermark, onClose, onToggle, onUpdate, onNavigate, summary }) {
+export default function GalleryLightbox({ photo, photos, locked, watermark, canDownload = true, onClose, onToggle, onUpdate, onNavigate, summary }) {
   const index = Math.max(0, photos.findIndex((item) => item.id === photo.id));
   const current = photos[index] || photo;
   const [note, setNote] = useState(current.notes || "");
@@ -127,7 +127,7 @@ export default function GalleryLightbox({ photo, photos, locked, watermark, onCl
           {saveError ? <p className="truncate text-xs text-rose-300">{saveError}</p> : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" disabled={savingPhoto} onClick={savePhoto} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-semibold disabled:opacity-60" aria-label="Download photo">{savingPhoto ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}{savingPhoto ? "Saving…" : "Download"}</button>
+          {canDownload ? <button type="button" disabled={savingPhoto} onClick={savePhoto} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-sm font-semibold disabled:opacity-60" aria-label="Download photo">{savingPhoto ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}{savingPhoto ? "Saving…" : "Download"}</button> : null}
           <button type="button" onClick={onClose} className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10" aria-label="Close"><X /></button>
         </div>
       </div>
