@@ -81,7 +81,7 @@ export default function Content({ plans = [], isDark = false }) {
             isDark ? "text-white" : "text-slate-900"
           )}
         >
-          Studio or Lab
+          Flipbook & Photo Selection
         </h2>
         <p
           className={cn(
@@ -89,7 +89,7 @@ export default function Content({ plans = [], isDark = false }) {
             isDark ? "text-slate-300" : "text-slate-500"
           )}
         >
-          Your studio alone, or create flipbooks for others — choose what fits.
+          Credits for flipbooks and client photo selection. Choose the plan that fits your studio.
         </p>
       </div>
 

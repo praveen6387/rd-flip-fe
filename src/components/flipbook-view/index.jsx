@@ -204,7 +204,11 @@ export default function FlipbookView({
   }
 
   return (
-    <FlipSoundProvider audioUrl={flipbook.audio_url || ""}>
+    <FlipSoundProvider
+      audioUrl={flipbook.audio_url || ""}
+      songStart={flipbook.song_start}
+      songEnd={flipbook.song_end}
+    >
       <FlipbookViewInner flipbook={flipbook} />
     </FlipSoundProvider>
   );

@@ -78,8 +78,24 @@ function playFlipTone(ctx) {
   noise.stop(now + 0.07);
 }
 
-export function FlipSoundProvider({ children, audioUrl = "" }) {
+function clipBound(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+export function FlipSoundProvider({
+  children,
+  audioUrl = "",
+  songStart = null,
+  songEnd = null,
+}) {
   const trackUrl = String(audioUrl || "").trim() || VIEWER_MUSIC_URL;
+  const startRef = useRef(clipBound(songStart) || 0);
+  const endRef = useRef(clipBound(songEnd));
+  startRef.current = clipBound(songStart) || 0;
+  const endBound = clipBound(songEnd);
+  endRef.current =
+    endBound != null && endBound > startRef.current + 0.5 ? endBound : null;
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const ctxRef = useRef(null);
@@ -103,6 +119,11 @@ export function FlipSoundProvider({ children, audioUrl = "" }) {
     try {
       audio.muted = false;
       audio.volume = 0.45;
+      const start = startRef.current || 0;
+      const end = endRef.current;
+      if (audio.currentTime < start || (end && audio.currentTime >= end - 0.05)) {
+        audio.currentTime = start;
+      }
       await audio.play();
     } catch {
       /* ignored */
@@ -194,11 +215,30 @@ export function FlipSoundProvider({ children, audioUrl = "" }) {
     >
       <audio
         ref={audioRef}
-        loop
+        loop={endRef.current == null}
         playsInline
         preload="auto"
         muted={muted}
         src={trackUrl}
+        onLoadedMetadata={(event) => {
+          const start = startRef.current || 0;
+          if (start > 0) event.currentTarget.currentTime = start;
+        }}
+        onTimeUpdate={(event) => {
+          const audio = event.currentTarget;
+          const end = endRef.current;
+          const start = startRef.current || 0;
+          if (!end || audio.currentTime < end || mutedRef.current) return;
+          const wasPlaying = !audio.paused;
+          audio.currentTime = start;
+          if (wasPlaying) audio.play().catch(() => {});
+        }}
+        onEnded={(event) => {
+          if (endRef.current == null || mutedRef.current) return;
+          const audio = event.currentTarget;
+          audio.currentTime = startRef.current || 0;
+          audio.play().catch(() => {});
+        }}
         className="pointer-events-none fixed h-px w-px opacity-0"
       />
       {children}

@@ -8,22 +8,12 @@ import ViewportCenterOverlay from "@/components/dashboard/_builder/ViewportCente
 import { cn } from "@/lib/cn";
 import { isAcceptedImage, optimizeImage } from "./optimizeImage";
 
-const ZONES = [
-  {
-    key: "front",
-    title: "Front cover",
-    hint: "First pages of the book",
-  },
-  {
-    key: "back",
-    title: "Back cover",
-    hint: "Closing pages",
-  },
-  {
-    key: "middle",
-    title: "Middle pages",
-    hint: "The story inside",
-  },
+const SLOTS = [
+  { key: "frontCover", title: "Front cover", hint: "Closed front of the book" },
+  { key: "frontDm", title: "Front DM", hint: "Pages after the front cover" },
+  { key: "backDm", title: "Back DM", hint: "Pages before the back cover" },
+  { key: "backCover", title: "Back cover", hint: "Closed back of the book" },
+  { key: "middle", title: "Inner sheet", hint: "Pages inside the book" },
 ];
 
 const OPTIMIZE_CONCURRENCY = 3;
@@ -32,8 +22,16 @@ function createItemId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function totalCount(covers) {
-  return covers.front.length + covers.back.length + covers.middle.length;
+function savedCovers(parts) {
+  return {
+    front: [...parts.frontCover, ...parts.frontDm],
+    back: [...parts.backDm, ...parts.backCover],
+    middle: parts.middle,
+  };
+}
+
+function totalCount(parts) {
+  return SLOTS.reduce((count, slot) => count + parts[slot.key].length, 0);
 }
 
 function formatSize(bytes) {
@@ -45,13 +43,25 @@ export default function ImageCovers({ covers, onChange, isDark }) {
   const [progress, setProgress] = useState(null);
   const [dragging, setDragging] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
-  const coversRef = useRef(covers);
-  coversRef.current = covers;
+  const [parts, setParts] = useState(() => ({
+    frontCover: covers.front || [],
+    frontDm: [],
+    backDm: [],
+    backCover: covers.back || [],
+    middle: covers.middle || [],
+  }));
+  const partsRef = useRef(parts);
+  partsRef.current = parts;
+
+  function publish(next) {
+    setParts(next);
+    onChange(savedCovers(next));
+  }
 
   useEffect(() => {
     return () => {
-      const current = coversRef.current;
-      [...current.front, ...current.back, ...current.middle].forEach((item) => {
+      const current = partsRef.current;
+      SLOTS.flatMap((slot) => current[slot.key]).forEach((item) => {
         URL.revokeObjectURL(item.previewUrl);
       });
     };
@@ -117,9 +127,9 @@ export default function ImageCovers({ covers, onChange, isDark }) {
       const workers = Math.min(OPTIMIZE_CONCURRENCY, queued.length);
       await Promise.all(Array.from({ length: workers }, () => run()));
 
-      covers[zone].forEach((item) => URL.revokeObjectURL(item.previewUrl));
-      onChange({
-        ...covers,
+      parts[zone].forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      publish({
+        ...parts,
         [zone]: created,
       });
     } catch (error) {
@@ -131,28 +141,28 @@ export default function ImageCovers({ covers, onChange, isDark }) {
   }
 
   function removeItem(zone, id) {
-    const item = covers[zone].find((entry) => entry.id === id);
+    const item = parts[zone].find((entry) => entry.id === id);
     if (item) URL.revokeObjectURL(item.previewUrl);
-    onChange({
-      ...covers,
-      [zone]: covers[zone].filter((entry) => entry.id !== id),
+    publish({
+      ...parts,
+      [zone]: parts[zone].filter((entry) => entry.id !== id),
     });
   }
 
   function moveItem(zone, index, direction) {
     const nextIndex = index + direction;
-    const list = covers[zone];
+    const list = parts[zone];
     if (nextIndex < 0 || nextIndex >= list.length) return;
     const next = list.slice();
     const [item] = next.splice(index, 1);
     next.splice(nextIndex, 0, item);
-    onChange({ ...covers, [zone]: next });
+    publish({ ...parts, [zone]: next });
   }
 
   function handleDrop(targetZone, targetIndex) {
     if (!dragging) return;
 
-    const fromList = covers[dragging.zone].slice();
+    const fromList = parts[dragging.zone].slice();
     const [item] = fromList.splice(dragging.index, 1);
     if (!item) return;
 
@@ -161,12 +171,12 @@ export default function ImageCovers({ covers, onChange, isDark }) {
       const insertAt =
         dragging.index < targetIndex ? targetIndex - 1 : targetIndex;
       next.splice(Math.max(0, insertAt), 0, item);
-      onChange({ ...covers, [targetZone]: next });
+      publish({ ...parts, [targetZone]: next });
     } else {
-      const toList = covers[targetZone].slice();
+      const toList = parts[targetZone].slice();
       toList.splice(targetIndex, 0, item);
-      onChange({
-        ...covers,
+      publish({
+        ...parts,
         [dragging.zone]: fromList,
         [targetZone]: toList,
       });
@@ -176,7 +186,7 @@ export default function ImageCovers({ covers, onChange, isDark }) {
     setDropTarget(null);
   }
 
-  const used = totalCount(covers);
+  const used = totalCount(parts);
 
   return (
     <section
@@ -203,7 +213,7 @@ export default function ImageCovers({ covers, onChange, isDark }) {
               isDark ? "text-slate-300" : "text-slate-600"
             )}
           >
-            Front, back, then middle. A new upload replaces that section.
+            Front cover, front DM, back DM, back cover, then inner sheet. A new upload replaces that section.
           </p>
         </div>
         <p
@@ -217,11 +227,11 @@ export default function ImageCovers({ covers, onChange, isDark }) {
       </div>
 
       <div className="grid grid-cols-1 gap-5">
-        {ZONES.map((zone) => (
+        {SLOTS.map((zone) => (
           <CoverZone
             key={zone.key}
             zone={zone}
-            images={covers[zone.key]}
+            images={parts[zone.key]}
             isDark={isDark}
             dense={zone.key === "middle"}
             disabled={Boolean(progress)}

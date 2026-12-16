@@ -112,6 +112,94 @@ function TimelineBar({
   );
 }
 
+function TrimRange({ durationMs, startMs, endMs, isDark, onChange }) {
+  const barRef = useRef(null);
+  const dragRef = useRef("");
+
+  function msFromEvent(event) {
+    const rect = barRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || durationMs <= 0) return 0;
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    return ratio * durationMs;
+  }
+
+  function moveHandle(event) {
+    if (!dragRef.current) return;
+    const next = msFromEvent(event);
+    const gap = Math.min(1000, durationMs);
+    if (dragRef.current === "start") {
+      onChange(Math.max(0, Math.min(next, endMs - gap)), endMs);
+      return;
+    }
+    onChange(startMs, Math.min(durationMs, Math.max(next, startMs + gap)));
+  }
+
+  function startDrag(which, event) {
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current = which;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function endDrag(event) {
+    if (!dragRef.current) return;
+    dragRef.current = "";
+    event.currentTarget.releasePointerCapture(event.pointerId);
+  }
+
+  const startPct = durationMs > 0 ? (startMs / durationMs) * 100 : 0;
+  const endPct = durationMs > 0 ? (endMs / durationMs) * 100 : 100;
+  const full = startMs <= 250 && durationMs - endMs <= 250;
+
+  return (
+    <div className="mt-1.5">
+      <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+        <span className={cn(isDark ? "text-slate-400" : "text-slate-500")}>
+          {full ? "Full song" : "Clients hear this part"}
+        </span>
+        <span
+          className={cn(
+            "shrink-0 tabular-nums",
+            isDark ? "text-slate-300" : "text-slate-600"
+          )}
+        >
+          {formatClock(startMs)} – {formatClock(endMs)}
+        </span>
+      </div>
+      <div ref={barRef} className="relative h-5">
+        <span
+          className={cn(
+            "absolute top-1/2 h-1.5 w-full -translate-y-1/2 rounded-full",
+            isDark ? "bg-white/15" : "bg-slate-200"
+          )}
+        />
+        <span
+          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-sky-500"
+          style={{ left: `${startPct}%`, width: `${Math.max(0, endPct - startPct)}%` }}
+        />
+        {[
+          ["start", startPct, "Clip start"],
+          ["end", endPct, "Clip end"],
+        ].map(([which, pct, label]) => (
+          <button
+            key={which}
+            type="button"
+            aria-label={label}
+            onPointerDown={(event) => startDrag(which, event)}
+            onPointerMove={moveHandle}
+            onPointerUp={endDrag}
+            onPointerCancel={() => {
+              dragRef.current = "";
+            }}
+            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-full border-2 border-white bg-sky-600 shadow"
+            style={{ left: `${pct}%` }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Artwork({ src, className }) {
   if (!src) {
     return (
@@ -233,7 +321,13 @@ const SongRow = memo(function SongRow({
   );
 });
 
-export default function SongPicker({ isDark, value, onChange, initialSongs = [] }) {
+export default function SongPicker({
+  isDark,
+  value,
+  onChange,
+  onTrimChange,
+  initialSongs = [],
+}) {
   const rootRef = useRef(null);
   const audioRef = useRef(null);
   const progressRafRef = useRef(0);
@@ -243,7 +337,11 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
   const dropdownSearchRef = useRef(null);
   const catalogRef = useRef(initialSongs);
   const handlersRef = useRef({});
+  const trimRef = useRef({ start: 0, end: 0, duration: 0 });
+  const onTrimChangeRef = useRef(onTrimChange);
+  const selectedIdRef = useRef("");
   const [query, setQuery] = useState("");
+  const [clip, setClip] = useState({ start: 0, end: 0, duration: 0 });
   const [catalog, setCatalog] = useState(initialSongs);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -255,6 +353,40 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
   const [saving, setSaving] = useState(false);
   const [addError, setAddError] = useState("");
   const [addFile, setAddFile] = useState(null);
+
+  onTrimChangeRef.current = onTrimChange;
+
+  function rememberClip(start, end, duration) {
+    const next = { start, end, duration };
+    trimRef.current = next;
+    setClip(next);
+    const full = !duration || (start <= 250 && duration - end <= 250);
+    onTrimChangeRef.current?.(
+      full ? null : Math.round(start) / 1000,
+      full ? null : Math.round(end) / 1000
+    );
+  }
+
+  function clearClip() {
+    rememberClip(0, 0, 0);
+  }
+
+  function readDuration(song) {
+    const url = songAudio(song);
+    if (!url) return Promise.resolve(0);
+    const audio = new Audio(url);
+    audio.preload = "metadata";
+    return new Promise((resolve) => {
+      const finish = () => {
+        const duration = Number.isFinite(audio.duration) ? audio.duration * 1000 : 0;
+        audio.removeAttribute("src");
+        audio.load();
+        resolve(duration);
+      };
+      audio.addEventListener("loadedmetadata", finish, { once: true });
+      audio.addEventListener("error", finish, { once: true });
+    });
+  }
 
   function markPlayingId(id) {
     playingIdRef.current = id;
@@ -286,6 +418,15 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
         const current = audioRef.current;
         if (!current) return;
         const duration = Number.isFinite(current.duration) ? current.duration * 1000 : 0;
+        const clipNow = trimRef.current;
+        if (
+          !draggingRef.current &&
+          clipNow.duration > 0 &&
+          clipNow.end > clipNow.start &&
+          current.currentTime * 1000 >= clipNow.end - 50
+        ) {
+          current.currentTime = clipNow.start / 1000;
+        }
         setProgress({
           current: current.currentTime * 1000,
           duration,
@@ -369,17 +510,34 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
     return catalog.filter((song) => matchesSong(song, needle));
   }, [catalog, query]);
 
+  function placeInClip(audio) {
+    const clipNow = trimRef.current;
+    if (!audio || clipNow.duration <= 0 || clipNow.end <= clipNow.start) return;
+    const ms = audio.currentTime * 1000;
+    if (ms < clipNow.start || ms >= clipNow.end - 50) {
+      audio.currentTime = clipNow.start / 1000;
+    }
+  }
+
   function pickSong(song) {
+    selectedIdRef.current = song.id;
     setSelected(song);
     setQuery("");
     setOpen(false);
     onChange(song.id);
+    clearClip();
+    readDuration(song).then((duration) => {
+      if (selectedIdRef.current !== song.id || duration < 2000) return;
+      rememberClip(0, duration, duration);
+    });
   }
 
   function clearSong() {
+    selectedIdRef.current = "";
     stopPreview();
     setSelected(null);
     setQuery("");
+    clearClip();
     onChange("");
   }
 
@@ -472,6 +630,7 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
       } else {
         markLoadingId(song.id);
         try {
+          placeInClip(existing);
           await existing.play();
         } catch {
           markIsPlaying(false);
@@ -484,6 +643,7 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
     try {
       const audio = ensureAudio(song);
       markLoadingId(song.id);
+      placeInClip(audio);
       await audio.play();
     } catch {
       markIsPlaying(false);
@@ -540,7 +700,7 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
         <div
           className={cn(
             glassInput(isDark),
-            "flex h-[4.25rem] flex-col justify-center gap-1.5 py-1.5 pr-2 pl-2"
+            "flex h-auto flex-col justify-center gap-1.5 py-2 pr-2 pl-2"
           )}
         >
           <div className="flex min-h-0 items-center gap-2.5">
@@ -625,6 +785,15 @@ export default function SongPicker({ isDark, value, onChange, initialSongs = [] 
             onSeek={onSeek}
             onSeekPreview={onSeekPreview}
           />
+          {clip.duration >= 2000 ? (
+            <TrimRange
+              durationMs={clip.duration}
+              startMs={clip.start}
+              endMs={clip.end}
+              isDark={isDark}
+              onChange={(start, end) => rememberClip(start, end, clip.duration)}
+            />
+          ) : null}
         </div>
       ) : (
         <button

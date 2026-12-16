@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE } from "@/lib/api/cookie-names";
-import { startDriveResumableUpload } from "@/lib/drive/upload";
+import { uploadSongToS3 } from "@/lib/s3/upload";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 export async function POST(request) {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
@@ -14,9 +14,9 @@ export async function POST(request) {
     );
   }
 
-  let payload;
+  let form;
   try {
-    payload = await request.json();
+    form = await request.formData();
   } catch {
     return Response.json(
       { status: "fail", message: "Invalid upload request." },
@@ -24,19 +24,26 @@ export async function POST(request) {
     );
   }
 
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) {
+    return Response.json(
+      { status: "fail", message: "Choose an MP3 file." },
+      { status: 400 }
+    );
+  }
+
   try {
-    const uploaded = await startDriveResumableUpload({
-      filename: payload?.filename,
-      size: payload?.size,
-      origin: request.headers.get("origin") || "",
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const uploaded = await uploadSongToS3({ buffer, filename: file.name });
+    return Response.json({
+      status: "success",
+      data: { name: uploaded.name, audio_url: uploaded.publicUrl },
     });
-    return Response.json({ status: "success", data: uploaded });
   } catch (error) {
     return Response.json(
       {
         status: "fail",
-        message:
-          error.message || "Could not start the song upload to Google Drive.",
+        message: error.message || "Could not upload the song.",
       },
       { status: 400 }
     );

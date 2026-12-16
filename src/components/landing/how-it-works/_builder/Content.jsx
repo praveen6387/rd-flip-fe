@@ -170,7 +170,7 @@ export default function Content({ isDark = false }) {
             isDark ? "text-slate-300" : "text-slate-500"
           }`}
         >
-          One path: details → covers → middle pages → create.
+          One path: details → covers → inner sheet → create.
         </p>
       </div>
 

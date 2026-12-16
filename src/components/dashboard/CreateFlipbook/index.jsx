@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, Check, Loader2, Phone, Sparkles, Type } from "lucide-react";
@@ -200,6 +200,28 @@ function CreateProgress({ state, isDark }) {
   const uploadPercent = Math.round(
     (state.current / Math.max(state.total, 1)) * 100
   );
+  const [savePercent, setSavePercent] = useState(0);
+
+  useEffect(() => {
+    if (state.phase === "done") {
+      setSavePercent(100);
+      return;
+    }
+    if (state.phase !== "save") {
+      setSavePercent(0);
+      return;
+    }
+
+    const started = Date.now();
+    setSavePercent(6);
+    const timer = window.setInterval(() => {
+      const elapsed = Date.now() - started;
+      const next = Math.min(92, Math.round(6 + 86 * (1 - Math.exp(-elapsed / 3500))));
+      setSavePercent(next);
+    }, 200);
+
+    return () => window.clearInterval(timer);
+  }, [state.phase]);
 
   return (
     <div
@@ -267,19 +289,25 @@ function CreateProgress({ state, isDark }) {
                 </p>
                 {status === "active" ? (
                   <div className="mt-1">
-                    <p
-                      className={cn(
-                        "text-sm",
-                        isDark ? "text-slate-300" : "text-slate-500"
-                      )}
-                    >
-                      {step.id === "upload"
-                        ? `${state.current} of ${state.total} photos`
-                        : step.activeText}
-                    </p>
-                    {step.id === "upload" ? (
-                      <Progress value={uploadPercent} className="mt-2.5 h-1.5" />
-                    ) : null}
+                    <div className="flex items-center justify-between gap-3">
+                      <p
+                        className={cn(
+                          "text-sm",
+                          isDark ? "text-slate-300" : "text-slate-500"
+                        )}
+                      >
+                        {step.id === "upload"
+                          ? `${state.current} of ${state.total} photos`
+                          : step.activeText}
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums text-sky-600">
+                        {step.id === "upload" ? `${uploadPercent}%` : `${savePercent}%`}
+                      </p>
+                    </div>
+                    <Progress
+                      value={step.id === "upload" ? uploadPercent : savePercent}
+                      className="mt-2.5 h-1.5"
+                    />
                   </div>
                 ) : null}
               </div>
@@ -335,6 +363,8 @@ export default function CreateFlipbook({ error, songs = [] }) {
     instagram_url: user?.instagram_url || "",
     facebook_url: user?.facebook_url || "",
     song_id: "",
+    song_start: null,
+    song_end: null,
   });
   const [covers, setCovers] = useState({
     front: [],
@@ -402,6 +432,10 @@ export default function CreateFlipbook({ error, songs = [] }) {
 
       if (form.song_id) {
         payload.song_id = form.song_id;
+        if (form.song_start != null && form.song_end != null) {
+          payload.song_start = form.song_start;
+          payload.song_end = form.song_end;
+        }
       }
 
       if (lab) {
@@ -613,7 +647,21 @@ export default function CreateFlipbook({ error, songs = [] }) {
               <SongPicker
                 isDark={isDark}
                 value={form.song_id}
-                onChange={(songId) => update("song_id", songId)}
+                onChange={(songId) =>
+                  setForm((current) => ({
+                    ...current,
+                    song_id: songId,
+                    song_start: songId ? current.song_start : null,
+                    song_end: songId ? current.song_end : null,
+                  }))
+                }
+                onTrimChange={(start, end) =>
+                  setForm((current) => ({
+                    ...current,
+                    song_start: start,
+                    song_end: end,
+                  }))
+                }
                 initialSongs={songs}
               />
             </FieldShell>

@@ -90,6 +90,49 @@ export async function uploadStudioLogo({ buffer, contentType, userId }) {
   return { key, publicUrl: publicObjectUrl(config, key) };
 }
 
+const MAX_SONG_BYTES = 20 * 1024 * 1024;
+
+function songNameFromFilename(filename) {
+  const base = String(filename || "")
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  return base.slice(0, 255) || "Song";
+}
+
+export async function uploadSongToS3({ buffer, filename }) {
+  const config = getS3Config();
+  if (!config) {
+    throw new Error(
+      "S3 is not configured. Add AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, and AWS_S3_BUCKET."
+    );
+  }
+  if (!buffer?.length) throw new Error("Choose an MP3 file.");
+  if (buffer.length > MAX_SONG_BYTES) {
+    throw new Error("Song must be 20 MB or smaller.");
+  }
+  if (!/\.mp3$/i.test(String(filename || ""))) {
+    throw new Error("Upload an MP3 file.");
+  }
+
+  const key = `songs/${crypto.randomUUID()}.mp3`;
+  const s3 = getS3Client(config);
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Body: buffer,
+      ContentType: "audio/mpeg",
+      CacheControl: "public, max-age=31536000",
+    })
+  );
+  return {
+    key,
+    name: songNameFromFilename(filename),
+    publicUrl: publicObjectUrl(config, key),
+  };
+}
+
 export async function deleteSelectionImage(key) {
   const config = getS3Config();
   if (!config || !key) return;
