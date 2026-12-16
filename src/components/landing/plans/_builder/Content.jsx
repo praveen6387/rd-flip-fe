@@ -1,8 +1,22 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { useState } from "react";
+import { CalendarDays, Check, Coins } from "lucide-react";
 import { cn } from "@/lib/cn";
 import MotionCard from "@/components/landing/_builder/MotionCard";
+
+const PRODUCT_SECTIONS = [
+  { id: "flipbook", title: "Flipbook", description: "Credits for creating flipbooks." },
+  { id: "photo_selection", title: "Photo Selection", description: "Credits for photo selection." },
+  { id: "all", title: "All", description: "One balance for flipbooks and photo selection." },
+];
+
+function plansByProduct(plans) {
+  return PRODUCT_SECTIONS.map((section) => ({
+    ...section,
+    plans: plans.filter((plan) => (plan.product || "flipbook") === section.id),
+  })).filter((section) => section.plans.length > 0);
+}
 
 function formatPrice(value) {
   const amount = Number(value);
@@ -13,11 +27,29 @@ function formatPrice(value) {
   });
 }
 
-function productLabel(product) {
-  if (product === "photo_selection") return "Photo selection";
-  if (product === "all") return "All";
-  return "Flipbook";
-}
+const CARD_ACCENTS = [
+  {
+    bar: "from-sky-400 via-cyan-400 to-sky-500",
+    tile: "bg-sky-50 text-sky-950",
+    tileDark: "bg-sky-400/10 text-sky-50",
+    mark: "text-sky-600",
+    markDark: "text-sky-300",
+  },
+  {
+    bar: "from-violet-500 via-fuchsia-500 to-rose-400",
+    tile: "bg-violet-50 text-violet-950",
+    tileDark: "bg-violet-400/10 text-violet-50",
+    mark: "text-violet-600",
+    markDark: "text-violet-300",
+  },
+  {
+    bar: "from-rose-400 via-orange-400 to-amber-300",
+    tile: "bg-rose-50 text-rose-950",
+    tileDark: "bg-rose-400/10 text-rose-50",
+    mark: "text-rose-600",
+    markDark: "text-rose-300",
+  },
+];
 
 function planTag(type) {
   const key = String(type || "").toLowerCase();
@@ -28,6 +60,9 @@ function planTag(type) {
 
 export default function Content({ plans = [], isDark = false }) {
   const activePlans = plans.filter((plan) => plan.is_active !== false);
+  const sections = plansByProduct(activePlans);
+  const [product, setProduct] = useState("flipbook");
+  const active = sections.find((section) => section.id === product) || sections[0];
 
   return (
     <div>
@@ -90,11 +125,43 @@ export default function Content({ plans = [], isDark = false }) {
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-3">
-            {activePlans.map((plan, index) => {
+          <>
+          <div className="mb-8 flex justify-center">
+            <div className={cn("inline-flex items-center gap-1 rounded-full border p-1 shadow-sm", isDark ? "border-white/15 bg-white/10" : "border-white/80 bg-white/80")}>
+              {sections.map((section) => {
+                const selected = section.id === active.id;
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => setProduct(section.id)}
+                    className={cn(
+                      "rounded-full px-4 py-2 text-sm font-semibold transition",
+                      selected
+                        ? "bg-linear-to-r from-sky-500 to-rose-500 text-white shadow-sm"
+                        : isDark
+                          ? "text-slate-200 hover:bg-white/10"
+                          : "text-slate-700 hover:bg-slate-50"
+                    )}
+                  >
+                    {section.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className={cn("mb-6 text-center text-sm", isDark ? "text-slate-300" : "text-slate-500")}>{active.description}</p>
+          <div
+            className={cn(
+              "grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3",
+              active.plans.length === 1 && "mx-auto w-full max-w-md grid-cols-1 sm:grid-cols-1 lg:grid-cols-1"
+            )}
+          >
+            {active.plans.map((plan, index) => {
               const credits = Number(plan.credit) || 0;
               const days = Number(plan.validity_days) || 0;
               const features = Array.isArray(plan.features) ? plan.features : [];
+              const accent = CARD_ACCENTS[index % CARD_ACCENTS.length];
 
               return (
                 <MotionCard
@@ -102,80 +169,102 @@ export default function Content({ plans = [], isDark = false }) {
                   as="article"
                   index={index}
                   className={cn(
-                    "flex flex-col rounded-3xl border p-6 shadow-[0_12px_40px_-20px_rgba(79,70,229,0.35)] ring-1 backdrop-blur-2xl sm:p-8",
+                    "relative flex flex-col overflow-hidden rounded-[1.75rem] border shadow-[0_18px_50px_-28px_rgba(79,70,229,0.55)] ring-1 backdrop-blur-2xl",
                     isDark
-                      ? "border-white/15 bg-white/8 ring-white/10"
-                      : "border-white/70 bg-white/30 ring-white/40"
+                      ? "border-white/15 bg-white/10 ring-white/10"
+                      : "border-white/80 bg-white/40 ring-white/70"
                   )}
                 >
-                  <p className="text-xs font-medium tracking-[0.18em] text-slate-400 uppercase">
-                    {productLabel(plan.product)} · {planTag(plan.plan_type)}
-                  </p>
-                  <h3
-                    className={cn(
-                      "mt-2 font-heading text-3xl sm:text-4xl",
-                      isDark ? "text-white" : "text-slate-900"
-                    )}
-                  >
-                    {plan.name || "Plan"}
-                  </h3>
-
-                  <div className="mt-5 flex items-end gap-1.5">
+                  <span aria-hidden className={cn("pointer-events-none absolute inset-0", isDark ? "bg-linear-to-b from-white/10 to-transparent" : "bg-linear-to-b from-white/80 via-white/20 to-transparent")} />
+                  <span className={cn("relative z-10 h-1.5 bg-linear-to-r", accent.bar)} />
+                  <div className="relative z-10 flex flex-1 flex-col p-5 sm:p-6">
                     <span
                       className={cn(
-                        "text-sm font-medium",
-                        isDark ? "text-slate-300" : "text-slate-500"
+                        "w-fit rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.14em] uppercase",
+                        isDark ? accent.tileDark : accent.tile
                       )}
                     >
-                      ₹
+                      {planTag(plan.plan_type)}
                     </span>
-                    <span
+                    <h3
                       className={cn(
-                        "font-heading text-5xl leading-none tracking-tight",
+                        "mt-3 font-heading text-3xl leading-tight tracking-tight",
                         isDark ? "text-white" : "text-slate-900"
                       )}
                     >
-                      {formatPrice(plan.price)}
-                    </span>
-                    <span
-                      className={cn(
-                        "mb-1 text-sm",
-                        isDark ? "text-slate-300" : "text-slate-500"
-                      )}
-                    >
-                      / month
-                    </span>
-                  </div>
-                  <p
-                    className={cn(
-                      "mt-2 text-sm font-medium",
-                      isDark ? "text-violet-300" : "text-indigo-600"
-                    )}
-                  >
-                    {credits} {credits === 1 ? "credit" : "credits"} · {days}{" "}
-                    {days === 1 ? "day" : "days"}
-                  </p>
+                      {plan.name || "Plan"}
+                    </h3>
 
-                  <ul className="mt-6 flex flex-1 flex-col gap-2.5">
-                    {features.map((point, featureIndex) => (
-                      <li
-                        key={`${plan.id}-feature-${featureIndex}`}
+                    <div className="mt-3 flex items-end gap-1">
+                      <span
                         className={cn(
-                          "flex items-start gap-2.5 text-sm leading-6 sm:text-[15px]",
-                          isDark ? "text-slate-300" : "text-slate-600"
+                          "mb-1 text-lg font-medium",
+                          isDark ? "text-slate-400" : "text-slate-400"
                         )}
                       >
-                        <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-white">
-                          <Check className="size-3" strokeWidth={3} />
-                        </span>
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
+                        ₹
+                      </span>
+                      <span
+                        className={cn(
+                          "font-heading text-5xl leading-none tracking-tight",
+                          isDark ? "text-white" : "text-slate-950"
+                        )}
+                      >
+                        {formatPrice(plan.price)}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <div
+                        className={cn(
+                          "rounded-2xl px-3 py-3",
+                          isDark ? "border border-white/10 bg-white/8" : "border border-white/70 bg-white/45 backdrop-blur-md"
+                        )}
+                      >
+                        <Coins className={cn("size-4", isDark ? accent.markDark : accent.mark)} />
+                        <p className={cn("mt-2 font-heading text-2xl leading-none", isDark ? "text-white" : "text-slate-900")}>
+                          {credits}
+                        </p>
+                        <p className={cn("mt-1 text-xs", isDark ? "text-slate-400" : "text-slate-500")}>
+                          {credits === 1 ? "credit" : "credits"}
+                        </p>
+                      </div>
+                      <div
+                        className={cn(
+                          "rounded-2xl px-3 py-3",
+                          isDark ? "border border-white/10 bg-white/8" : "border border-white/70 bg-white/45 backdrop-blur-md"
+                        )}
+                      >
+                        <CalendarDays className={cn("size-4", isDark ? accent.markDark : accent.mark)} />
+                        <p className={cn("mt-2 font-heading text-2xl leading-none", isDark ? "text-white" : "text-slate-900")}>
+                          {days}
+                        </p>
+                        <p className={cn("mt-1 text-xs", isDark ? "text-slate-400" : "text-slate-500")}>
+                          {days === 1 ? "day" : "days"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ul className={cn("mt-4 flex flex-1 flex-col gap-2.5 border-t pt-4", isDark ? "border-white/10" : "border-white/70")}>
+                      {features.map((point, featureIndex) => (
+                        <li
+                          key={`${plan.id}-feature-${featureIndex}`}
+                          className={cn(
+                            "flex items-start gap-2.5 text-sm leading-6",
+                            isDark ? "text-slate-300" : "text-slate-600"
+                          )}
+                        >
+                          <Check className={cn("mt-1 size-4 shrink-0", isDark ? accent.markDark : accent.mark)} strokeWidth={2.5} />
+                          {point}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </MotionCard>
               );
             })}
           </div>
+          </>
         )}
       </div>
     </div>
