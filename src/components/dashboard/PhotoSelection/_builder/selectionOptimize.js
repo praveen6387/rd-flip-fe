@@ -1,7 +1,8 @@
 const LONG_EDGE = 1920;
+const MAX_SOURCE_BYTES = 15 * 1024 * 1024;
 const MAX_BYTES = 400 * 1024;
-const EDGES = [1920, 1600, 1280, 1024];
-const QUALITIES = [0.8, 0.7, 0.6, 0.5];
+const EDGES = [1920, 1600, 1280, 1024, 800];
+const QUALITIES = [0.8, 0.68, 0.55, 0.42, 0.32];
 
 function toJpeg(canvas, quality) {
   return new Promise((resolve, reject) => {
@@ -31,6 +32,9 @@ function paint(bitmap, width, height) {
 }
 
 export async function optimizeSelectionImage(file) {
+  if (file.size > MAX_SOURCE_BYTES) {
+    throw new Error("Each photo must be 15 MB or smaller.");
+  }
   const bitmap = await createImageBitmap(file);
   const sourceW = bitmap.width;
   const sourceH = bitmap.height;
@@ -48,6 +52,7 @@ export async function optimizeSelectionImage(file) {
     return { blob: file, width: sourceW, height: sourceH };
   }
 
+  let smallest = null;
   try {
     for (const edge of EDGES) {
       const scale = Math.min(1, edge / Math.max(sourceW, sourceH));
@@ -56,6 +61,9 @@ export async function optimizeSelectionImage(file) {
       const canvas = paint(bitmap, width, height);
       for (const quality of QUALITIES) {
         const blob = await toJpeg(canvas, quality);
+        if (!smallest || blob.size < smallest.blob.size) {
+          smallest = { blob, width, height };
+        }
         if (blob.size <= MAX_BYTES) return { blob, width, height };
       }
     }
@@ -63,5 +71,6 @@ export async function optimizeSelectionImage(file) {
     bitmap.close();
   }
 
-  throw new Error("Could not reduce this photo to 400 KB.");
+  if (smallest) return smallest;
+  throw new Error("Could not compress this image.");
 }

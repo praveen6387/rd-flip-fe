@@ -35,8 +35,8 @@ export async function POST(request, { params }) {
     const contentType = String(body?.contentType || "");
     const size = Number(body?.size) || 0;
     const extension = TYPES[contentType];
-    if (!extension || size < 1 || size > 400 * 1024) {
-      throw new Error("Each photo must be 400 KB or smaller.");
+    if (!extension || size < 1 || size > 15 * 1024 * 1024) {
+      throw new Error("Each photo must be 15 MB or smaller.");
     }
     if (/[\\/]/.test(name) || name.length > 255 || name === "." || name === "..") {
       throw new Error("Invalid original filename.");
