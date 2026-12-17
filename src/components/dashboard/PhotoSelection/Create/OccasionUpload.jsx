@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Eye, EyeOff, Folder, FolderTree, Heart, Image as ImageIcon, Loader2, Pencil, Plus, RotateCw, UploadCloud, X } from "lucide-react";
 import { sourceRelativePath } from "@/lib/photo-selection/folder";
 import { collectDirectoryFiles } from "@/lib/photo-selection/originals";
@@ -53,12 +53,18 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
   const [queue, setQueue] = useState([]);
   const [openQueue, setOpenQueue] = useState("");
   const [galleryOpen, setGalleryOpen] = useState(true);
-  const [showAll, setShowAll] = useState(false);
+  const [view, setView] = useState("all");
   const saved = [...new Set(photos.map((photo) => photo.category).filter(Boolean))];
   const categories = [...OCCASIONS.filter((name) => !hidden.includes(name)), ...custom, ...saved.filter((name) => !OCCASIONS.includes(name) && !custom.includes(name))];
   const countOf = (name) => photos.filter((photo) => photo.category === name).length;
-  const folderPhotos = photos.filter((photo) => photo.category === active);
-  const shown = showAll ? photos : folderPhotos;
+  const uploadedCategories = categories.filter((name) => countOf(name) > 0);
+  const shown = view === "all" ? photos : photos.filter((photo) => photo.category === view);
+
+  useEffect(() => {
+    if (view !== "all" && !photos.some((photo) => photo.category === view)) {
+      setView("all");
+    }
+  }, [photos, view]);
   const queueStructure = queue.reduce((structure, file) => {
     const parts = String(file.selectionRelativePath || file.name).split("/").filter(Boolean);
     const main = file.selectionCategory || active;
@@ -129,7 +135,7 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
     const started = await onUpload(queue, active);
     if (started === true) {
       setQueue([]);
-      setShowAll(true);
+      setView("all");
     }
   }
 
@@ -175,13 +181,9 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
           <span className="text-[11px] text-stone-500">Active: <strong className={countOf(active) ? "text-emerald-600" : "text-amber-600"}>{active}</strong></span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" disabled={disabled} onClick={() => setShowAll(true)} className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold ${showAll ? "bg-emerald-600 text-white shadow-md" : "border border-stone-200 bg-white text-stone-700"}`}>
-            All
-            <span className={`rounded-full px-1.5 font-mono text-[10px] font-bold ${showAll ? "bg-emerald-700/80 text-white" : "bg-stone-100 text-stone-700"}`}>{photos.length}</span>
-          </button>
           {categories.map((name) => {
             const count = countOf(name);
-            const selected = !showAll && active === name;
+            const selected = active === name;
             if (editing === name) {
               return (
                 <div key={name} className="inline-flex items-center gap-1 rounded-xl border-2 border-amber-500 bg-white p-1">
@@ -193,7 +195,7 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
             }
             return (
               <div key={name} className={`inline-flex items-center rounded-xl text-xs font-semibold ${selected ? (count ? "bg-emerald-600 text-white shadow-md" : "bg-amber-500 text-white shadow-md") : count ? "border-2 border-emerald-400 bg-emerald-50 text-emerald-800" : "border border-stone-200 bg-white text-stone-700"}`}>
-                <button type="button" disabled={disabled} onClick={() => { setActive(name); setShowAll(false); }} className="inline-flex items-center gap-1.5 px-2.5 py-1">
+                <button type="button" disabled={disabled} onClick={() => setActive(name)} className="inline-flex items-center gap-1.5 px-2.5 py-1">
                   {count ? <Check className="size-3" /> : selected ? <Folder className="size-3 fill-amber-200/40" /> : null}
                   {name}
                   {count ? <span className={`rounded-full px-1.5 font-mono text-[10px] font-bold ${selected ? "bg-emerald-700/80 text-white" : "bg-emerald-200 text-emerald-900"}`}>{count}</span> : null}
@@ -286,7 +288,7 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-sans text-lg font-bold text-stone-900">Photo Selection Manager ({shown.length})</h3>
-            <p className="text-xs text-stone-500">{showAll ? "All uploaded photos" : `Photos in ${active}`}</p>
+            <p className="text-xs text-stone-500">{view === "all" ? "All uploaded photos" : `Photos in ${view}`}</p>
           </div>
           <button type="button" onClick={() => setGalleryOpen((open) => !open)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50" aria-expanded={galleryOpen}>
             {galleryOpen ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -294,7 +296,25 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
           </button>
         </div>
         {galleryOpen ? (
-          shown.length ? (
+          <>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <button type="button" onClick={() => setView("all")} className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold ${view === "all" ? "bg-emerald-600 text-white shadow-md" : "border border-stone-200 bg-white text-stone-700"}`}>
+                All
+                <span className={`rounded-full px-1.5 font-mono text-[10px] font-bold ${view === "all" ? "bg-emerald-700/80 text-white" : "bg-stone-100 text-stone-700"}`}>{photos.length}</span>
+              </button>
+              {uploadedCategories.map((name) => {
+                const count = countOf(name);
+                const selected = view === name;
+                return (
+                  <button key={name} type="button" onClick={() => setView(name)} className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold ${selected ? "bg-emerald-600 text-white shadow-md" : "border-2 border-emerald-400 bg-emerald-50 text-emerald-800"}`}>
+                    <Check className="size-3" />
+                    {name}
+                    <span className={`rounded-full px-1.5 font-mono text-[10px] font-bold ${selected ? "bg-emerald-700/80 text-white" : "bg-emerald-200 text-emerald-900"}`}>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {shown.length ? (
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
               {shown.map((photo) => (
                 <figure key={photo.id} className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
@@ -317,7 +337,8 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
               <p className="text-sm font-semibold text-stone-700">No photos in this view</p>
               <p className="mt-0.5 text-xs text-stone-500">Upload photos above and they will appear here.</p>
             </div>
-          )
+            )}
+          </>
         ) : null}
       </div>
     </div>
