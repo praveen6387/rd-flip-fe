@@ -11,9 +11,9 @@ import { useAuth } from "@/components/auth";
 import { hasPhotoSelectionCredit } from "@/lib/credits";
 import { ROUTES } from "@/lib/routes";
 import { sourceRelativePath } from "@/lib/photo-selection/folder";
-import { addPhotos, createDraft, getAlbum, publishAlbum, rotatePhoto, saveDraft } from "@/lib/photo-selection/store";
+import { createDraft, getAlbum, publishAlbum, removeSelectionUploads, rotatePhoto, saveDraft, saveSelectionPhotos, uploadSelectionPhoto } from "@/lib/photo-selection/store";
 import { acceptedSelectionFiles, clientShareMessage } from "../_builder/panel";
-import { prepareSelectionPhotos } from "../_builder/prepare";
+import { prepareAndUploadSelection } from "../_builder/prepare";
 import OccasionUpload from "./OccasionUpload";
 import { rememberSelectionFolder } from "@/lib/photo-selection/originals";
 import SelectionRules from "./SelectionRules";
@@ -375,17 +375,35 @@ export default function PhotoSelectionCreate() {
       return false;
     }
     setError("");
+    const uploaded = [];
+    let savedFolder = false;
     try {
-      setWork({ phase: "optimize", current: 0, total: accepted.length, name: accepted[0].name });
-      const prepared = await prepareSelectionPhotos(accepted, (progress) => setWork({ phase: "optimize", ...progress }));
-      setWork({ phase: "upload", current: 0, total: prepared.length });
-      await addPhotos(albumId, prepared, setWork, false);
+      setWork({ phase: "upload", current: 0, total: accepted.length, prepared: 0 });
+      await prepareAndUploadSelection(
+        accepted,
+        async (file) => {
+          const saved = await uploadSelectionPhoto(albumId, file);
+          saved.category = file.selectionCategory || "";
+          uploaded.push(saved);
+          return saved;
+        },
+        setWork
+      );
+      setWork({ phase: "save", current: accepted.length, total: accepted.length });
+      await saveSelectionPhotos(albumId, uploaded, false);
+      savedFolder = true;
       const album = await getAlbum(albumId);
       setPhotoCount(album.photoCount || album.photos?.length || 0);
       setPhotos(album.photos || []);
       setWork({ phase: "done", current: 1, total: 1 });
       await new Promise((resolve) => setTimeout(resolve, 400));
     } catch (uploadError) {
+      if (!savedFolder) {
+        await removeSelectionUploads(
+          albumId,
+          uploaded.map((item) => item.objectKey).filter(Boolean)
+        );
+      }
       setError(uploadError.message);
       return false;
     } finally {

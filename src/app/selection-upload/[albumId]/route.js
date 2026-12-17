@@ -30,7 +30,7 @@ export async function POST(request, { params }) {
     const body = await request.formData();
     const photo = body.get("photo");
     const originalRelativePath = String(body.get("originalRelativePath") || photo?.name || "");
-    if (!photo || !["image/jpeg", "image/png", "image/webp"].includes(photo.type) || !photo.size || photo.size > 10 * 1024 * 1024) throw new Error("Upload a JPG, PNG, or WebP up to 10 MB.");
+    if (!photo || !["image/jpeg", "image/png", "image/webp"].includes(photo.type) || !photo.size || photo.size > 400 * 1024) throw new Error("Each photo must be 400 KB or smaller.");
     if (/[\\/]/.test(photo.name) || photo.name.length > 255) throw new Error("Invalid original filename.");
     const secret = process.env.PHOTO_SELECTION_UPLOAD_SECRET;
     if (!secret) throw new Error("Photo selection upload signing is not configured.");

@@ -41,10 +41,59 @@ async function runPool(items, worker) {
 }
 
 async function uploadSelectionFile(id, file) {
-  const body = new FormData();
-  body.append("photo", file, file.name);
-  body.append("originalRelativePath", file.selectionRelativePath || file.name);
-  return request(`/selection-upload/${id}`, { method: "POST", body });
+  const originalRelativePath = file.selectionRelativePath || file.name;
+  try {
+    const signed = await request(`/selection-upload/${id}/sign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: file.name,
+        originalRelativePath,
+        contentType: file.type,
+        size: file.size,
+      }),
+    });
+    const put = await fetch(signed.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": signed.contentType || file.type },
+      body: file,
+    });
+    if (!put.ok) throw new Error("Direct upload failed");
+    return {
+      name: signed.name,
+      originalRelativePath: signed.originalRelativePath,
+      uploadProof: signed.uploadProof,
+      uploadExpires: signed.uploadExpires,
+      objectKey: signed.objectKey,
+      imageUrl: signed.imageUrl,
+    };
+  } catch (directError) {
+    const body = new FormData();
+    body.append("photo", file, file.name);
+    body.append("originalRelativePath", originalRelativePath);
+    try {
+      return await request(`/selection-upload/${id}`, { method: "POST", body });
+    } catch {
+      throw directError;
+    }
+  }
+}
+
+export async function uploadSelectionPhoto(id, file) {
+  return uploadSelectionFile(id, file);
+}
+
+export async function saveSelectionPhotos(id, photos, publish = false) {
+  await request(`${root}${id}/`, json({ photos, publish }));
+}
+
+export async function removeSelectionUploads(id, keys) {
+  if (!keys.length) return;
+  await request(`/selection-upload/${id}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ keys }),
+  }).catch(() => {});
 }
 
 export async function createAlbum({ files, onProgress, ...values }) {

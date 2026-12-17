@@ -6,7 +6,16 @@ export default function SelectionProgress({ state }) {
   const total = Math.max(Number(state.total) || 0, 1);
   const current = Math.min(Number(state.current) || 0, total);
   const ratio = current / total;
-  const percent = state.phase === "done" ? 100 : state.phase === "save" ? 90 : state.phase === "upload" ? 35 + ratio * 50 : ratio * 35;
+  const prepared = Math.min(Number(state.prepared) || 0, total);
+  const percent = state.phase === "done"
+    ? 100
+    : state.phase === "save"
+      ? 92
+      : state.phase === "upload" && state.prepared != null
+        ? Math.round((prepared / total) * 35 + (current / total) * 55)
+        : state.phase === "upload"
+          ? 35 + ratio * 50
+          : ratio * 35;
   const label = state.phase === "done"
     ? "Folder saved"
     : state.phase === "save"
