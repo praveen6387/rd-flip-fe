@@ -1,7 +1,9 @@
 import { sourceRelativePath } from "@/lib/photo-selection/folder";
 
-const COMPRESS_CONCURRENCY = 3;
-const UPLOAD_CONCURRENCY = 6;
+const COMPRESS_CONCURRENCY = 2;
+const UPLOAD_CONCURRENCY = 4;
+const MAX_READY = 8;
+const PREPARE_TIMEOUT_MS = 45000;
 
 let workers = null;
 let workerCursor = 0;
@@ -14,6 +16,14 @@ function canUseWorker() {
     typeof OffscreenCanvas !== "undefined" &&
     typeof createImageBitmap === "function"
   );
+}
+
+function rejectWorkerJobs(worker, error) {
+  for (const [id, job] of jobs) {
+    if (job.worker !== worker) continue;
+    jobs.delete(id);
+    job.reject(error);
+  }
 }
 
 function getWorkers() {
@@ -32,6 +42,7 @@ function getWorkers() {
         else job.resolve(event.data);
       };
       worker.onerror = () => {
+        rejectWorkerJobs(worker, new Error("Photo preparation failed."));
         workers = null;
       };
       return worker;
@@ -52,8 +63,29 @@ function optimizeInWorker(file) {
   const worker = pool[workerCursor % pool.length];
   workerCursor += 1;
   return new Promise((resolve, reject) => {
-    jobs.set(id, { resolve, reject });
-    worker.postMessage({ id, file });
+    const timer = setTimeout(() => {
+      if (!jobs.has(id)) return;
+      jobs.delete(id);
+      reject(new Error("Photo preparation timed out."));
+    }, PREPARE_TIMEOUT_MS);
+    jobs.set(id, {
+      worker,
+      resolve: (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      reject: (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    });
+    try {
+      worker.postMessage({ id, file });
+    } catch (error) {
+      jobs.delete(id);
+      clearTimeout(timer);
+      reject(error);
+    }
   }).catch(() => optimizeOnMainThread(file));
 }
 
@@ -77,20 +109,27 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
   let finished = 0;
   let compressorsDone = 0;
   let failed = false;
+  let epoch = 0;
   const waiters = [];
+  let lastReport = 0;
 
   function notify() {
+    epoch += 1;
     waiters.splice(0).forEach((resolve) => resolve());
   }
 
-  function wait(compressCount) {
-    if (ready.length || failed || compressorsDone >= compressCount) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => waiters.push(resolve));
+  function waitForChange() {
+    const seen = epoch;
+    return new Promise((resolve) => {
+      if (epoch !== seen) resolve();
+      else waiters.push(resolve);
+    });
   }
 
-  function report() {
+  function report(force = false) {
+    const now = Date.now();
+    if (!force && finished !== files.length && now - lastReport < 200) return;
+    lastReport = now;
     onProgress?.({
       phase: finished === files.length ? "save" : "upload",
       current: finished,
@@ -100,47 +139,52 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
   }
 
   async function compressWorker() {
-    while (!failed && compressCursor < files.length) {
-      const index = compressCursor;
-      compressCursor += 1;
-      try {
+    try {
+      while (!failed && compressCursor < files.length) {
+        while (!failed && ready.length >= MAX_READY) await waitForChange();
+        if (failed || compressCursor >= files.length) return;
+        const index = compressCursor;
+        compressCursor += 1;
         const file = await prepareSelectionPhoto(files[index]);
+        files[index] = null;
         if (failed) return;
         ready.push({ index, file });
         compressed += 1;
         report();
         notify();
-      } catch (error) {
-        failed = true;
-        notify();
-        throw error;
       }
+    } catch (error) {
+      failed = true;
+      notify();
+      throw error;
+    } finally {
+      compressorsDone += 1;
+      notify();
     }
-    compressorsDone += 1;
-    notify();
   }
 
   async function uploadWorker(compressCount) {
-    while (!failed && finished < files.length) {
-      const item = ready.shift();
-      if (!item) {
-        if (compressorsDone >= compressCount && !ready.length) return;
-        await wait(compressCount);
-        continue;
-      }
-      try {
+    try {
+      while (!failed && finished < files.length) {
+        const item = ready.shift();
+        if (!item) {
+          if (compressorsDone >= compressCount) return;
+          await waitForChange();
+          continue;
+        }
+        notify();
         uploaded[item.index] = await uploadOne(item.file, item.index);
         finished += 1;
         report();
-      } catch (error) {
-        failed = true;
-        notify();
-        throw error;
       }
+    } catch (error) {
+      failed = true;
+      notify();
+      throw error;
     }
   }
 
-  report();
+  report(true);
   const compressCount = Math.min(COMPRESS_CONCURRENCY, files.length);
   const uploadCount = Math.min(UPLOAD_CONCURRENCY, files.length);
   await Promise.all([
@@ -148,7 +192,8 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
     ...Array.from({ length: uploadCount }, () => uploadWorker(compressCount)),
   ]);
 
-  if (uploaded.some((item) => !item)) {
+  report(true);
+  if (failed || uploaded.some((item) => !item)) {
     throw new Error("Photo upload failed.");
   }
   return uploaded;

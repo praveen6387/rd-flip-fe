@@ -132,11 +132,11 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
 
   async function startUpload() {
     if (!queue.length || disabled) return;
-    const started = await onUpload(queue, active);
-    if (started === true) {
-      setQueue([]);
-      setView("all");
-    }
+    const batch = queue;
+    setQueue([]);
+    const started = await onUpload(batch, active);
+    if (started === true) setView("all");
+    else setQueue(batch);
   }
 
   function send(fileList) {

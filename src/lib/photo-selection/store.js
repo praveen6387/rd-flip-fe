@@ -40,42 +40,55 @@ async function runPool(items, worker) {
   return results;
 }
 
+function fetchWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 async function uploadSelectionFile(id, file) {
   const originalRelativePath = file.selectionRelativePath || file.name;
-  try {
-    const signed = await request(`/selection-upload/${id}/sign`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: file.name,
-        originalRelativePath,
-        contentType: file.type,
-        size: file.size,
-      }),
-    });
-    const put = await fetch(signed.uploadUrl, {
-      method: "PUT",
-      headers: { "Content-Type": signed.contentType || file.type },
-      body: file,
-    });
-    if (!put.ok) throw new Error("Direct upload failed");
-    return {
-      name: signed.name,
-      originalRelativePath: signed.originalRelativePath,
-      uploadProof: signed.uploadProof,
-      uploadExpires: signed.uploadExpires,
-      objectKey: signed.objectKey,
-      imageUrl: signed.imageUrl,
-    };
-  } catch (directError) {
-    const body = new FormData();
-    body.append("photo", file, file.name);
-    body.append("originalRelativePath", originalRelativePath);
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await request(`/selection-upload/${id}`, { method: "POST", body });
-    } catch {
-      throw directError;
+      const signed = await request(`/selection-upload/${id}/sign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: file.name,
+          originalRelativePath,
+          contentType: file.type,
+          size: file.size,
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const put = await fetchWithTimeout(signed.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": signed.contentType || file.type },
+        body: file,
+      }, 90000);
+      if (!put.ok) throw new Error("Direct upload failed");
+      return {
+        name: signed.name,
+        originalRelativePath: signed.originalRelativePath,
+        uploadProof: signed.uploadProof,
+        uploadExpires: signed.uploadExpires,
+        objectKey: signed.objectKey,
+        imageUrl: signed.imageUrl,
+      };
+    } catch (error) {
+      lastError = error?.name === "AbortError" || error?.name === "TimeoutError"
+        ? new Error("Photo upload timed out.")
+        : error;
     }
+  }
+  const body = new FormData();
+  body.append("photo", file, file.name);
+  body.append("originalRelativePath", originalRelativePath);
+  try {
+    return await request(`/selection-upload/${id}`, { method: "POST", body, signal: AbortSignal.timeout(90000) });
+  } catch {
+    throw lastError || new Error("Photo upload failed.");
   }
 }
 

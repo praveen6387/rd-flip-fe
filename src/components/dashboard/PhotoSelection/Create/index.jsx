@@ -376,7 +376,18 @@ export default function PhotoSelectionCreate() {
     }
     setError("");
     const uploaded = [];
-    let savedFolder = false;
+    const pending = [];
+    let saveChain = Promise.resolve();
+    const flushPending = (force) => {
+      saveChain = saveChain.then(async () => {
+        if (!force && pending.length < 40) return;
+        if (!pending.length) return;
+        const batch = pending.slice();
+        await saveSelectionPhotos(albumId, batch, false);
+        pending.splice(0, batch.length);
+      });
+      return saveChain;
+    };
     try {
       setWork({ phase: "upload", current: 0, total: accepted.length, prepared: 0 });
       await prepareAndUploadSelection(
@@ -385,25 +396,25 @@ export default function PhotoSelectionCreate() {
           const saved = await uploadSelectionPhoto(albumId, file);
           saved.category = file.selectionCategory || "";
           uploaded.push(saved);
+          pending.push(saved);
+          await flushPending(false);
           return saved;
         },
         setWork
       );
       setWork({ phase: "save", current: accepted.length, total: accepted.length });
-      await saveSelectionPhotos(albumId, uploaded, false);
-      savedFolder = true;
+      await flushPending(true);
       const album = await getAlbum(albumId);
       setPhotoCount(album.photoCount || album.photos?.length || 0);
       setPhotos(album.photos || []);
       setWork({ phase: "done", current: 1, total: 1 });
       await new Promise((resolve) => setTimeout(resolve, 400));
     } catch (uploadError) {
-      if (!savedFolder) {
-        await removeSelectionUploads(
-          albumId,
-          uploaded.map((item) => item.objectKey).filter(Boolean)
-        );
-      }
+      await saveChain.catch(() => {});
+      await removeSelectionUploads(
+        albumId,
+        pending.map((item) => item.objectKey).filter(Boolean)
+      );
       setError(uploadError.message);
       return false;
     } finally {
