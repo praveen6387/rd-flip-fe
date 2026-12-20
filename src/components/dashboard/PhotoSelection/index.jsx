@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Bell, Calendar, Check, ChevronRight, Clock, Copy, Download, Eye, EyeOff, ImagePlus, Images, KeyRound, Loader2, Mail, Phone, Search, Send, Sparkles, Target, Trash2, UploadCloud, User } from "lucide-react";
+import { ArrowRight, Bell, Calendar, Check, ChevronRight, Clock, Copy, Download, Eye, EyeOff, ImagePlus, Images, KeyRound, LayoutGrid, Loader2, Mail, Phone, Search, Send, Sparkles, Table2, Target, Trash2, UploadCloud, User } from "lucide-react";
 import PagePanel from "@/components/dashboard/_builder/PagePanel";
 import { useDashboardTheme } from "@/lib/dashboard/ThemeProvider";
 import { ROUTES } from "@/lib/routes";
@@ -15,6 +15,8 @@ import { deleteAlbum, extendSelectionDeadline, getAlbum } from "@/lib/photo-sele
 import { downloadLocalOriginals } from "@/lib/photo-selection/originals";
 import { useAuth } from "@/components/auth";
 import NexpicCanvas from "./_builder/NexpicCanvas";
+import DateField from "./_builder/DateField";
+import SelectionTable from "./_builder/SelectionTable";
 
 const STAGES = ["All", "Draft", "Uploaded", "InProgress", "Locked", "Unlocked"];
 const STAGE_LABEL = { All: "All", Draft: "Draft", Uploaded: "Uploaded", InProgress: "In Progress", Locked: "Locked", Unlocked: "Unlocked" };
@@ -25,6 +27,7 @@ export default function PhotoSelection({ albums = [], error = null }) {
   const status = error ? "error" : "ready";
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("All");
+  const [view, setView] = useState("grid");
   const count = albums.length;
   const counts = useMemo(() => Object.fromEntries(STAGES.map((item) => [item, item === "All" ? albums.length : albums.filter((album) => selectionStage(album) === item).length])), [albums]);
   const visibleAlbums = albums.filter((album) => {
@@ -40,7 +43,7 @@ export default function PhotoSelection({ albums = [], error = null }) {
       title="Client Photo Selections"
       description="Create, customize selection rules, upload photos, and share client proofing selections"
       actions={
-        <Link href={ROUTES.dashboardPhotoSelectionNew} prefetch={false} className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-amber-600/30 hover:bg-amber-500">
+        <Link href={ROUTES.dashboardPhotoSelectionNew} prefetch={false} className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-amber-600/30 hover:bg-amber-500">
           <ImagePlus className="size-4" />
           Create new Selection
         </Link>
@@ -57,7 +60,7 @@ export default function PhotoSelection({ albums = [], error = null }) {
         <div className={cn(selectionPanel(isDark), "border-dashed px-5 py-12 text-center")}>
           <span className={cn("mx-auto grid size-12 place-items-center rounded-2xl", isDark ? "bg-white/10 text-amber-200" : "bg-white/70 text-amber-700")}><Images className="size-5" /></span>
           <p className={cn("mt-4 font-sans text-lg font-bold", isDark ? "text-white" : "text-stone-900")}>No Selections Found</p>
-          <p className={cn("mx-auto mt-1 max-w-sm text-xs", isDark ? "text-stone-300" : "text-stone-500")}>Launch your first selection using the step-by-step creation wizard.</p>
+          <p className={cn("mx-auto mt-1 max-w-sm text-sm", isDark ? "text-stone-300" : "text-stone-500")}>Launch your first selection using the step-by-step creation wizard.</p>
         </div>
       ) : null}
 
@@ -67,19 +70,25 @@ export default function PhotoSelection({ albums = [], error = null }) {
             <div className="min-w-0 flex-1">
               <label className="relative block max-w-sm">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#b08968]" />
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search client, event, or phone" className="w-full rounded-xl border border-[#ead8c8] bg-white/90 py-2 pr-3 pl-9 text-xs text-stone-800 shadow-sm outline-none placeholder:text-[#c4a48a] focus:border-[#c5a059] focus:ring-2 focus:ring-[#c5a059]/30" />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search client, event, or phone" className="w-full rounded-xl border border-[#ead8c8] bg-white/90 py-2 pr-3 pl-9 text-sm text-stone-800 shadow-sm outline-none placeholder:text-[#c4a48a] focus:border-[#c5a059] focus:ring-2 focus:ring-[#c5a059]/30" />
               </label>
-              <div className="mt-3 flex gap-1 overflow-x-auto border-b border-[#ead8c8]">
+              <div className="mt-3 flex items-end justify-between gap-3 border-b border-[#ead8c8]">
+              <div className="flex min-w-0 gap-1 overflow-x-auto">
                 {STAGES.map((item) => {
                   const active = stage === item;
                   return (
-                    <button key={item} type="button" onClick={() => setStage(item)} className={`relative shrink-0 px-3 pt-1 pb-2 text-xs font-semibold whitespace-nowrap transition ${active ? "text-[#8f6834]" : "text-[#a08b7a] hover:text-[#3c2922]"}`}>
+                    <button key={item} type="button" onClick={() => setStage(item)} className={`relative shrink-0 px-3 pt-1 pb-2 text-sm font-semibold whitespace-nowrap transition ${active ? "text-[#8f6834]" : "text-[#a08b7a] hover:text-[#3c2922]"}`}>
                       {STAGE_LABEL[item]}
-                      <span className={`ml-1.5 text-[10px] font-bold tabular-nums ${active ? "text-[#c5a059]" : "text-[#c4a48a]"}`}>{counts[item] || 0}</span>
+                      <span className={`ml-1.5 text-sm font-bold tabular-nums ${active ? "text-[#c5a059]" : "text-[#c4a48a]"}`}>{counts[item] || 0}</span>
                       {active ? <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-gradient-to-r from-[#8f6834] to-[#c5a059]" /> : null}
                     </button>
                   );
                 })}
+              </div>
+              <div className="mb-1.5 inline-flex shrink-0 rounded-lg border border-[#ead8c8] bg-white p-0.5">
+                <button type="button" onClick={() => setView("grid")} aria-pressed={view === "grid"} className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold ${view === "grid" ? "bg-amber-700 text-white" : "text-stone-600"}`}><LayoutGrid className="size-3.5" />Grid</button>
+                <button type="button" onClick={() => setView("table")} aria-pressed={view === "table"} className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold ${view === "table" ? "bg-amber-700 text-white" : "text-stone-600"}`}><Table2 className="size-3.5" />Table</button>
+              </div>
               </div>
             </div>
           ) : null}
@@ -96,12 +105,12 @@ export default function PhotoSelection({ albums = [], error = null }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] leading-tight text-amber-950">
-                  <span className="mr-1.5 inline-flex rounded-full bg-rose-500 px-1.5 py-px text-[9px] font-bold tracking-wide text-white uppercase">1 alert</span>
+                  <span className="mr-1.5 inline-flex rounded-full bg-rose-500 px-1.5 py-px text-sm font-bold tracking-wide text-white uppercase">1 alert</span>
                   <span className="font-sans font-bold">{draft.folderName}</span>
                 </p>
-                <p className="truncate text-[11px] text-amber-800">Step {draft.wizardStep || 1} saved · {draft.clientName || "Client"}</p>
+                <p className="truncate text-sm text-amber-800">Step {draft.wizardStep || 1} saved · {draft.clientName || "Client"}</p>
               </div>
-              <Link href={setupHref(draft)} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm">Resume <ArrowRight className="size-3" /></Link>
+              <Link href={setupHref(draft)} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-sm font-bold text-white shadow-sm">Resume <ArrowRight className="size-3" /></Link>
             </div>
           ) : null}
           {reopen ? (
@@ -109,7 +118,7 @@ export default function PhotoSelection({ albums = [], error = null }) {
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rose-500 text-white"><Calendar className="size-3.5" /></span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] leading-tight font-bold text-rose-950">{reopen.folderName}</p>
-                <p className="truncate text-[11px] text-rose-800">Client asked to reopen this selection</p>
+                <p className="truncate text-sm text-rose-800">Client asked to reopen this selection</p>
               </div>
             </div>
           ) : null}
@@ -121,9 +130,13 @@ export default function PhotoSelection({ albums = [], error = null }) {
       {status === "ready" && count > 0 && visibleAlbums.length === 0 ? <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-5 py-10 text-center text-sm text-stone-500">No galleries match your current filter.</p> : null}
 
       {status === "ready" && visibleAlbums.length > 0 ? (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleAlbums.map((album) => <GalleryCard key={album.id} album={album} onDeleted={() => router.refresh()} onChanged={() => router.refresh()} />)}
-        </div>
+        view === "table" ? (
+          <SelectionTable albums={visibleAlbums} onChanged={() => router.refresh()} />
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleAlbums.map((album) => <GalleryCard key={album.id} album={album} onDeleted={() => router.refresh()} onChanged={() => router.refresh()} />)}
+          </div>
+        )
       ) : null}
     </PagePanel>
     </NexpicCanvas>
@@ -238,7 +251,7 @@ function GalleryCard({ album, onDeleted, onChanged }) {
     <article className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[#ead8c8] bg-white text-stone-900 shadow-[0_16px_40px_-24px_rgba(120,72,48,0.45)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_44px_-22px_rgba(120,72,48,0.55)]">
       <div>
         <div className="flex items-baseline gap-2 bg-gradient-to-br from-[#fff8f3] via-[#fdeee4] to-[#f6e4cf] px-3.5 py-2.5">
-          <span className="shrink-0 text-[10px] font-semibold tracking-[0.16em] text-[#a67c52] uppercase">Couple</span>
+          <span className="shrink-0 text-sm font-semibold tracking-[0.16em] text-[#a67c52] uppercase">Couple</span>
           <Link href={ROUTES.dashboardPhotoSelectionView(album.id)} prefetch={false} className="min-w-0 truncate font-sans text-lg leading-tight font-bold text-[#3c2922] hover:text-[#8f6834]">
             {album.folderName}
           </Link>
@@ -250,9 +263,9 @@ function GalleryCard({ album, onDeleted, onChanged }) {
                 return (
                   <li key="Mobile" className="flex items-center gap-2">
                     <span className="grid size-5 shrink-0 place-items-center rounded-md bg-[#f8efe6] text-[#9a7040]"><Phone className="size-3" /></span>
-                    <span className="w-14 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Mobile</span>
+                    <span className="w-[6.75rem] shrink-0 whitespace-nowrap text-sm font-semibold tracking-[0.08em] text-[#b08968] uppercase">Mobile</span>
                     <span className="flex min-w-0 items-center gap-1">
-                      <span className={`truncate text-xs font-medium text-stone-800 ${showPhone ? "" : "tracking-[0.12em]"}`}>{showPhone ? phone : "+91 ••••• •••••"}</span>
+                      <span className={`min-w-0 break-words text-sm font-medium text-stone-800 ${showPhone ? "" : "tracking-[0.12em]"}`}>{showPhone ? phone : "+91 ••••• •••••"}</span>
                       <button type="button" onClick={() => setShowPhone((current) => !current)} aria-label={showPhone ? "Hide mobile number" : "Show mobile number"} className="grid size-5 shrink-0 place-items-center rounded text-stone-400 hover:bg-stone-100 hover:text-stone-700">{showPhone ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}</button>
                     </span>
                   </li>
@@ -264,16 +277,16 @@ function GalleryCard({ album, onDeleted, onChanged }) {
                   <span className={`grid size-5 shrink-0 place-items-center rounded-md ${row.passed ? "bg-rose-100 text-rose-700" : row.accent ? "bg-amber-100 text-amber-700" : "bg-[#f8efe6] text-[#9a7040]"}`}>
                     {row.label === "Status" ? <span className={`size-1.5 rounded-full ${statusDot}`} /> : <Icon className="size-3" />}
                   </span>
-                  <span className="w-14 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">{row.label}</span>
-                  <span className={`truncate text-xs font-medium ${row.passed ? "text-rose-700" : row.accent ? "text-amber-800" : "text-stone-800"}`}>{row.value}</span>
+                  <span className="w-[6.75rem] shrink-0 whitespace-nowrap text-sm font-semibold tracking-[0.08em] text-[#b08968] uppercase">{row.label}</span>
+                  <span className={`min-w-0 break-words text-sm font-medium ${row.passed ? "text-rose-700" : row.accent ? "text-amber-800" : "text-stone-800"}`}>{row.value}</span>
                 </li>
               );
             })}
             <li className="flex items-center gap-2">
               <span className="grid size-5 shrink-0 place-items-center rounded-md bg-[#f8efe6] text-[#9a7040]"><KeyRound className="size-3" /></span>
-              <span className="w-14 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Code</span>
+              <span className="w-[6.75rem] shrink-0 whitespace-nowrap text-sm font-semibold tracking-[0.08em] text-[#b08968] uppercase">Code</span>
               <span className="flex min-w-0 items-center gap-1">
-                <span className={`truncate font-mono text-xs font-medium text-stone-800 ${album.accessCode && !showCode ? "tracking-[0.22em]" : "tracking-[0.14em]"}`}>{album.accessCode ? (showCode ? album.accessCode : "••••••") : "Not set"}</span>
+                <span className={`truncate font-mono text-sm font-medium text-stone-800 ${album.accessCode && !showCode ? "tracking-[0.22em]" : "tracking-[0.14em]"}`}>{album.accessCode ? (showCode ? album.accessCode : "••••••") : "Not set"}</span>
                 {album.accessCode ? <button type="button" onClick={() => setShowCode((current) => !current)} aria-label={showCode ? "Hide access code" : "Show access code"} className="grid size-5 shrink-0 place-items-center rounded text-stone-400 hover:bg-stone-100 hover:text-stone-700">{showCode ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}</button> : null}
               </span>
             </li>
@@ -297,15 +310,15 @@ function GalleryCard({ album, onDeleted, onChanged }) {
                 setExtending(false);
               }
             }}>
-              <p className="text-[11px] font-bold text-rose-800">Client asked to reopen this selection</p>
+              <p className="text-sm font-bold text-rose-800">Client asked to reopen this selection</p>
               <div className="mt-1.5 flex gap-1.5">
-                <input type="date" required min={localToday()} value={nextDeadline} onChange={(event) => setNextDeadline(event.target.value)} className="min-w-0 flex-1 rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px]" />
-                <button type="submit" disabled={extending} className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-60">{extending ? <Loader2 className="size-3 animate-spin" /> : null}Extend</button>
+                <DateField value={nextDeadline} onChange={setNextDeadline} min={localToday()} placeholder="Select new deadline" className="min-w-0 flex-1" />
+                <button type="submit" disabled={extending} className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-1 text-sm font-bold text-white disabled:opacity-60">{extending ? <Loader2 className="size-3 animate-spin" /> : null}Extend</button>
               </div>
             </form>
           ) : null}
           <div className="mb-2 rounded-lg bg-[#fbf6f1] px-2.5 py-1.5">
-            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
+            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span className="text-[#a67c52]">Selected <span className="font-semibold text-stone-800">{album.selectedCount || 0}</span>{rulesConfigured && mode === "FIXED" ? <span> of {album.rules.requiredPhotos}</span> : rulesConfigured && mode === "MIN_EXTRA" ? <span> of {album.rules.includedPhotos}</span> : totalPhotos > 0 ? <span> of {totalPhotos}</span> : null}</span>
               <span className="font-semibold text-[#8f6834]">{targetCount > 0 ? `${percentage}%` : "—"}</span>
             </div>
@@ -320,33 +333,33 @@ function GalleryCard({ album, onDeleted, onChanged }) {
               ["Extra", Number(rules.totalExtraCharge) > 0 ? `₹${Number(rules.totalExtraCharge).toLocaleString("en-IN")}` : "None"],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0 rounded-lg bg-[#fbf6f1] px-2 py-1.5">
-                <p className="text-[9px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">{label}</p>
-                <p className="truncate text-xs font-bold text-stone-800" title={value}>{value}</p>
+                <p className="text-sm font-semibold tracking-[0.12em] text-[#b08968] uppercase">{label}</p>
+                <p className="truncate text-sm font-bold text-stone-800" title={value}>{value}</p>
               </div>
             ))}
           </div>
         ) : canShare ? (
           <div className="mb-2 grid grid-cols-[1fr_1fr_auto] gap-1.5">
-            <button type="button" onClick={openWhatsApp} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2 text-[11px] font-bold text-white shadow-sm hover:bg-emerald-500"><Send className="size-3.5" />WhatsApp</button>
-            <a href={`mailto:${album.clientEmail || ""}?subject=${encodeURIComponent(`Photo selection - ${album.folderName}`)}&body=${encodeURIComponent(`${galleryUrl}\nCode: ${album.accessCode}`)}`} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-2 text-[11px] font-bold text-white shadow-sm hover:bg-sky-500"><Mail className="size-3.5" />Email</a>
-            <button type="button" onClick={copyLink} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#ead8c8] bg-white px-2.5 text-[11px] font-semibold text-stone-700 shadow-sm hover:bg-[#fbf6f1]">{copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}{copied ? "Copied" : "Link"}</button>
+            <button type="button" onClick={openWhatsApp} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2 text-sm font-bold text-white shadow-sm hover:bg-emerald-500"><Send className="size-3.5" />WhatsApp</button>
+            <a href={`mailto:${album.clientEmail || ""}?subject=${encodeURIComponent(`Photo selection - ${album.folderName}`)}&body=${encodeURIComponent(`${galleryUrl}\nCode: ${album.accessCode}`)}`} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-sky-600 px-2 text-sm font-bold text-white shadow-sm hover:bg-sky-500"><Mail className="size-3.5" />Email</a>
+            <button type="button" onClick={copyLink} className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[#ead8c8] bg-white px-2.5 text-sm font-semibold text-stone-700 shadow-sm hover:bg-[#fbf6f1]">{copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}{copied ? "Copied" : "Link"}</button>
           </div>
         ) : album.status === "draft" ? (
-          <div className="mb-2 flex items-center justify-between rounded-lg border border-stone-200/70 bg-stone-100/90 px-2.5 py-1.5 text-xs">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200/70 bg-stone-100/90 px-2.5 py-1.5 text-sm">
             {totalPhotos === 0 ? (
               <>
-                <span className="flex items-center gap-1 text-[11px] font-medium text-stone-500"><UploadCloud className="size-3.5 text-amber-500" />Photos pending upload</span>
-                <Link href={setupHref(album, 2)} className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white">Upload Photos</Link>
+                <span className="flex min-w-0 items-center gap-1 text-sm font-medium text-stone-500"><UploadCloud className="size-3.5 shrink-0 text-amber-500" />Photos pending upload</span>
+                <Link href={setupHref(album, 2)} className="shrink-0 rounded bg-amber-600 px-2 py-0.5 text-sm font-bold text-white">Upload Photos</Link>
               </>
             ) : !rulesConfigured ? (
               <>
-                <span className="flex items-center gap-1 text-[11px] font-bold text-amber-800"><Target className="size-3.5 animate-pulse text-amber-600" />Configure Rules (3 Options)</span>
-                <Link href={setupHref(album, 3)} className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white">Configure Rules →</Link>
+                <span className="flex min-w-0 items-center gap-1 text-sm font-bold text-amber-800"><Target className="size-3.5 shrink-0 animate-pulse text-amber-600" />Configure Rules (3 Options)</span>
+                <Link href={setupHref(album, 3)} className="shrink-0 rounded bg-amber-600 px-2 py-0.5 text-sm font-bold text-white">Configure Rules →</Link>
               </>
             ) : (
               <>
-                <span className="text-[11px] font-medium text-stone-500">Ready to publish</span>
-                <Link href={setupHref(album, 5)} className="rounded bg-amber-600 px-2 py-0.5 text-[10px] font-bold text-white">Review & Publish</Link>
+                <span className="text-sm font-medium text-stone-500">Ready to publish</span>
+                <Link href={setupHref(album, 5)} className="shrink-0 rounded bg-amber-600 px-2 py-0.5 text-sm font-bold text-white">Review & Publish</Link>
               </>
             )}
           </div>
@@ -357,7 +370,7 @@ function GalleryCard({ album, onDeleted, onChanged }) {
       <div className="mx-3.5 mt-2 mb-3 flex items-center justify-between gap-2 border-t border-[#f0e2d6] pt-2">
         <div className="flex items-center gap-1">
           {album.status === "draft" ? (
-            <Link href={setupHref(album)} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/15 px-2.5 py-1.5 text-xs font-bold text-amber-700"><Sparkles className="size-3.5" />Resume</Link>
+            <Link href={setupHref(album)} className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/15 px-2.5 py-1.5 text-sm font-bold text-amber-700"><Sparkles className="size-3.5" />Resume</Link>
           ) : null}
           <button type="button" onClick={() => setConfirmDelete(true)} className="rounded-lg p-1.5 text-stone-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Delete selection"><Trash2 className="size-4" /></button>
           {confirmDelete && typeof document !== "undefined" ? createPortal(
@@ -366,8 +379,8 @@ function GalleryCard({ album, onDeleted, onChanged }) {
                 <h2 id={`delete-${album.id}`} className="text-base font-bold">Delete this selection?</h2>
                 <p className="mt-1 text-sm text-stone-600">“{album.folderName}” and its photos will be removed. This cannot be undone.</p>
                 <div className="mt-4 flex justify-end gap-2">
-                  <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 disabled:opacity-50">Cancel</button>
-                  <button type="button" disabled={deleting} onClick={removeGallery} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60">{deleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}{deleting ? "Deleting…" : "Delete"}</button>
+                  <button type="button" disabled={deleting} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-200 px-3 py-2 text-sm font-semibold text-stone-700 disabled:opacity-50">Cancel</button>
+                  <button type="button" disabled={deleting} onClick={removeGallery} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{deleting ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}{deleting ? "Deleting…" : "Delete"}</button>
                 </div>
               </div>
             </div>,
@@ -375,8 +388,8 @@ function GalleryCard({ album, onDeleted, onChanged }) {
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          {locked ? <button type="button" disabled={downloading || !(album.selectedCount > 0)} onClick={downloadSelected} className={`inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 ${downloading ? "" : "disabled:opacity-50"}`}>{downloading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}Download</button> : null}
-          <Link href={ROUTES.dashboardPhotoSelectionView(album.id)} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-500">Open <ChevronRight className="size-3.5" /></Link>
+          {locked ? <button type="button" disabled={downloading || !(album.selectedCount > 0)} onClick={downloadSelected} className={`inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 ${downloading ? "" : "disabled:opacity-50"}`}>{downloading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}Download</button> : null}
+          <Link href={ROUTES.dashboardPhotoSelectionView(album.id)} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">Open <ChevronRight className="size-3.5" /></Link>
         </div>
       </div>
     </article>

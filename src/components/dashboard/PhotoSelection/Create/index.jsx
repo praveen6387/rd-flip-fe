@@ -11,7 +11,7 @@ import { useAuth } from "@/components/auth";
 import { hasPhotoSelectionCredit } from "@/lib/credits";
 import { ROUTES } from "@/lib/routes";
 import { selectionUploadPath } from "@/lib/photo-selection/folder";
-import { createDraft, getAlbumSummary, publishAlbum, removeSelectionUploads, saveDraft, saveSelectionPhotos, uploadSelectionPhoto } from "@/lib/photo-selection/store";
+import { createDraft, deleteSelectionCategory, getAlbumSummary, publishAlbum, removeSelectionUploads, saveDraft, saveSelectionPhotos, uploadSelectionPhoto } from "@/lib/photo-selection/store";
 import { acceptedSelectionFiles, clientShareMessage } from "../_builder/panel";
 import { prepareAndUploadSelection } from "../_builder/prepare";
 import OccasionUpload from "./OccasionUpload";
@@ -19,19 +19,20 @@ import { rememberSelectionFolder } from "@/lib/photo-selection/originals";
 import SelectionRules from "./SelectionRules";
 import GalleryAccess from "./GalleryAccess";
 import NexpicCanvas from "../_builder/NexpicCanvas";
+import DateField from "../_builder/DateField";
 
-const forwardButtonClass = "inline-flex items-center gap-2 rounded-xl bg-amber-700 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-amber-700/30 hover:bg-amber-600 disabled:opacity-50";
+const forwardButtonClass = "inline-flex items-center gap-2 rounded-xl bg-amber-700 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-amber-700/30 hover:bg-amber-600 disabled:opacity-50";
 
 function StepIntro({ icon: Icon, title, step, count, children }) {
   return (
     <div className="-mx-6 -mt-6 mb-4 flex items-center gap-2.5 border-b border-[#ead8c8] bg-gradient-to-r from-[#fff8f3] to-[#fbf6f1] px-6 py-2.5">
       <div className="grid size-8 shrink-0 place-items-center rounded-full bg-[#f6e4cf] text-[#8f6834]"><Icon className="size-3.5" /></div>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-sm font-bold text-stone-900">{title}</h2>
-        <p className="truncate text-[11px] leading-4 text-stone-500">{children}</p>
+        <h2 className="truncate text-base font-bold text-stone-900">{title}</h2>
+        <p className="truncate text-sm leading-5 text-stone-500">{children}</p>
       </div>
-      {count != null ? <span className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">{count} {count === 1 ? "photo" : "photos"} uploaded</span> : null}
-      <span className="shrink-0 text-[10px] font-semibold tracking-[0.14em] text-[#b08968] uppercase">Step {step} of 5</span>
+      {count != null ? <span className="shrink-0 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">{count} {count === 1 ? "photo" : "photos"} uploaded</span> : null}
+      <span className="shrink-0 text-xs font-semibold tracking-[0.14em] text-[#b08968] uppercase">Step {step} of 5</span>
     </div>
   );
 }
@@ -370,6 +371,22 @@ export default function PhotoSelectionCreate() {
     }
   }
 
+  async function deleteCategory(category) {
+    if (!albumId || work) return false;
+    setError("");
+    setWork({ phase: "delete", current: 0, total: 1 });
+    try {
+      const album = await deleteSelectionCategory(albumId, category);
+      applySummary(album);
+      return true;
+    } catch (deleteError) {
+      showError(deleteError.message || "Could not delete that folder.");
+      return false;
+    } finally {
+      setWork(null);
+    }
+  }
+
   async function uploadChosen(chosen, category) {
     if (!chosen.length || !albumId) return false;
     const filtered = acceptedSelectionFiles(chosen);
@@ -543,7 +560,7 @@ export default function PhotoSelectionCreate() {
             <div className="grid size-10 place-items-center rounded-2xl bg-gradient-to-tr from-amber-600 to-amber-400 text-white shadow-lg shadow-amber-600/30"><Sparkles className="size-5" /></div>
             <div>
               <h1 className="font-sans text-xl font-bold text-stone-900">{resumeId ? "Resume client selection" : "Create New Client Selection"}</h1>
-              <p className="text-xs text-stone-500">Fill client and couple details and click Done. {albumId ? "You can upload photos and set rules right after." : "Creating the selection uses one photo-selection credit."}</p>
+              <p className="text-sm text-stone-500">Fill client and couple details and click Done. {albumId ? "You can upload photos and set rules right after." : "Creating the selection uses one photo-selection credit."}</p>
             </div>
           </div>
           <Link href={ROUTES.dashboardPhotoSelection} className="rounded-xl p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Close"><X className="size-5" /></Link>
@@ -557,8 +574,8 @@ export default function PhotoSelectionCreate() {
               <button key={item.id} type="button" disabled={item.id > step} onClick={() => done && setStep(item.id)} aria-label={done ? `Edit ${item.name}` : item.name} className={`flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left disabled:cursor-default ${active ? "border-amber-700 bg-amber-700 text-white" : done ? "cursor-pointer border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-400" : "cursor-default border-stone-200 bg-white text-stone-400"}`}>
                 <span className={`grid size-9 shrink-0 place-items-center rounded-full ${active ? "bg-white/20 text-white" : done ? "bg-white text-emerald-700" : "bg-stone-100 text-stone-400"}`}><Icon size={18} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] leading-4 font-semibold">{item.name}</span>
-                  <span className="mt-0.5 block text-[11px] leading-4 opacity-75">{item.subtitle}</span>
+                  <span className="block text-sm leading-4 font-semibold">{item.name}</span>
+                  <span className="mt-0.5 block text-xs leading-4 opacity-75">{item.subtitle}</span>
                 </span>
                 {done ? <span className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-emerald-700 ring-1 ring-emerald-200"><Pencil className="size-3.5" /></span> : null}
               </button>
@@ -573,53 +590,52 @@ export default function PhotoSelectionCreate() {
           {step === 4 ? <StepIntro icon={Shield} title="Share Client Photo Selection" step={4}>Send the private selection link, access code, and deadline to {form.clientName || "your client"}{form.folderName ? ` · ${form.folderName}` : ""}.</StepIntro> : null}
           {step === 5 ? <StepIntro icon={Eye} title="Review & Publish" step={5}>Check the selection, then publish. Publishing opens the selection for the client.</StepIntro> : null}
           {step === 1 ? (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <IconField icon={<Heart className="size-3.5 fill-rose-500/30 text-rose-500" />} label="Couple Name" required value={form.folderName} onChange={(value) => change("folderName", value)} placeholder="e.g. Rahul & Priya (Bride & Groom)" />
                 <IconField icon={<User className="size-3.5 text-amber-600" />} label="Client / Booked By" required value={form.clientName} onChange={(value) => change("clientName", value)} placeholder="e.g. Rahul Sharma or Sharma Family" />
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-sm font-bold text-stone-700"><Mail className="size-3.5 text-amber-600" />Email Address</span><span className="text-xs text-stone-400">(Optional)</span></div>
+                  <input type="email" value={form.clientEmail} onChange={(event) => change("clientEmail", event.target.value)} placeholder="Optional (e.g. client@gmail.com)" className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
                 <PhoneField label="Mobile Number" icon={<Phone className="size-3.5 text-amber-600" />} value={form.phone} onChange={(value) => change("phone", phoneDigits(value))} placeholder="98765 43210" />
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-stone-700"><Send className="size-3.5 text-emerald-600" />WhatsApp Number</span>
-                    {form.phone ? <button type="button" onClick={() => change("whatsapp", phoneDigits(form.phone))} className="text-[10px] font-semibold text-amber-700 hover:underline">Same as Mobile</button> : null}
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-sm font-bold text-stone-700"><Send className="size-3.5 text-emerald-600" />WhatsApp Number</span>
+                    {form.phone ? <button type="button" onClick={() => change("whatsapp", phoneDigits(form.phone))} className="text-xs font-semibold text-amber-700 hover:underline">Same as Mobile</button> : null}
                   </div>
-                  <div className="relative"><span className="absolute top-2.5 left-3 flex items-center gap-1 text-xs font-bold text-stone-500">🇮🇳 +91</span><input inputMode="numeric" maxLength={10} value={form.whatsapp} onChange={(event) => change("whatsapp", phoneDigits(event.target.value))} placeholder="98765 43210 (WhatsApp)" className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pr-3 pl-16 font-mono text-xs tracking-wide outline-none focus:ring-2 focus:ring-amber-500" /></div>
+                  <div className="relative"><span className="absolute top-1/2 left-3 flex -translate-y-1/2 items-center gap-1 text-sm font-bold text-stone-500">🇮🇳 +91</span><input inputMode="numeric" maxLength={10} value={form.whatsapp} onChange={(event) => change("whatsapp", phoneDigits(event.target.value))} placeholder="98765 43210" className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pr-3 pl-16 font-mono text-sm tracking-wide outline-none focus:ring-2 focus:ring-amber-500" /></div>
                   <PhoneHint value={form.whatsapp} label="WhatsApp" />
                 </div>
-                <IconField icon={<Calendar className="size-3.5 text-amber-600" />} label="Event Date" type="date" value={form.eventDate} onChange={(value) => change("eventDate", value)} />
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-stone-700"><Clock className="size-3.5 text-amber-500" />Selection Deadline</span>
-                    <div className="flex gap-1">{[{ label: "+7 Days", days: 7 }, { label: "+15 Days", days: 15 }, { label: "+30 Days", days: 30 }, { label: "+60 Days", days: 60 }].map((preset) => { const target = localOffsetDate(preset.days); return <button key={preset.days} type="button" onClick={() => change("selectionDeadline", target)} className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${form.selectionDeadline === target ? "bg-amber-500 text-stone-950" : "border border-stone-200 bg-stone-100 text-stone-600"}`}>{preset.label}</button>; })}</div>
-                  </div>
-                  <input type="date" min={localOffsetDate(0)} value={form.selectionDeadline} onChange={(event) => { const today = localOffsetDate(0); const value = event.target.value; if (value && value < today) { event.target.value = form.selectionDeadline && form.selectionDeadline >= today ? form.selectionDeadline : ""; return; } change("selectionDeadline", value); }} className="w-full cursor-pointer rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+                  <div className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-700"><Calendar className="size-3.5 text-amber-600" />Event Date</div>
+                  <DateField value={form.eventDate} onChange={(value) => change("eventDate", value)} placeholder="Select event date" />
                 </div>
-                <div className="sm:col-span-2">
-                  <div className="mb-1.5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-bold text-stone-700"><Mail className="size-3.5 text-amber-600" />Email Address</span><span className="text-[11px] text-stone-400">(Optional)</span></div>
-                  <input type="email" value={form.clientEmail} onChange={(event) => change("clientEmail", event.target.value)} placeholder="Optional (e.g. client@gmail.com)" className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+                <div>
+                  <div className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-700"><Clock className="size-3.5 text-amber-500" />Selection Deadline</div>
+                  <DateField value={form.selectionDeadline} onChange={(value) => change("selectionDeadline", value)} min={localOffsetDate(0)} placeholder="Select deadline" />
+                  <div className="mt-1.5 flex flex-wrap gap-1">{[{ label: "+7 Days", days: 7 }, { label: "+15 Days", days: 15 }, { label: "+30 Days", days: 30 }].map((preset) => { const target = localOffsetDate(preset.days); return <button key={preset.days} type="button" onClick={() => change("selectionDeadline", target)} className={`rounded-md px-2 py-1 text-xs font-bold whitespace-nowrap ${form.selectionDeadline === target ? "bg-amber-500 text-stone-950" : "border border-stone-200 bg-stone-100 text-stone-600"}`}>{preset.label}</button>; })}</div>
                 </div>
-              </div>
             </div>
           ) : null}
-          {step === 2 ? <OccasionUpload photoCount={photoCount} categoryCounts={categoryCounts} disabled={Boolean(work) || !albumId} work={work} error={error} onError={showError} onUpload={uploadChosen} onRememberFolder={(handle) => rememberSelectionFolder(albumId, handle)} /> : null}
+          {step === 2 ? <OccasionUpload photoCount={photoCount} categoryCounts={categoryCounts} disabled={Boolean(work) || !albumId} work={work} error={error} onError={showError} onUpload={uploadChosen} onDeleteCategory={deleteCategory} onRememberFolder={(handle) => rememberSelectionFolder(albumId, handle)} /> : null}
           {step === 3 ? (
             <div>
               <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-3">
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setRulesPane("rules")} className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold ${rulesPane === "rules" ? "border border-amber-500/40 bg-amber-500/20 text-amber-800" : "bg-stone-100 text-stone-600"}`}><Target className="size-3.5 text-amber-600" />1. Selection Rules</button>
+                  <button type="button" onClick={() => setRulesPane("rules")} className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${rulesPane === "rules" ? "border border-amber-500/40 bg-amber-500/20 text-amber-800" : "bg-stone-100 text-stone-600"}`}><Target className="size-3.5 text-amber-600" />1. Selection Rules</button>
                   <span className="font-bold text-stone-300">➔</span>
-                  <button type="button" onClick={openWatermark} className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold ${rulesPane === "watermark" ? "border border-amber-500/40 bg-amber-500/20 text-amber-800" : "bg-stone-100 text-stone-600"}`}><Shield className="size-3.5 text-amber-600" />2. Watermark & Security</button>
+                  <button type="button" onClick={openWatermark} className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${rulesPane === "watermark" ? "border border-amber-500/40 bg-amber-500/20 text-amber-800" : "bg-stone-100 text-stone-600"}`}><Shield className="size-3.5 text-amber-600" />2. Watermark & Security</button>
                 </div>
-                <span className="hidden font-mono text-[11px] text-stone-400 sm:inline">Step {rulesPane === "watermark" ? "2" : "1"} of 2</span>
+                <span className="hidden font-mono text-xs text-stone-400 sm:inline">Step {rulesPane === "watermark" ? "2" : "1"} of 2</span>
               </div>
               {rulesPane === "rules" ? <SelectionRules form={form} photoCount={photoCount} onChange={patchForm} /> : (
                 <div className="space-y-3 rounded-2xl border border-amber-200/80 bg-amber-50/60 p-4">
-                  <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-stone-900 uppercase"><Shield className="size-4 text-amber-600" />Client selection watermark</div>
-                  <p className="text-[11px] text-stone-500">Choose what this selection shows. The text and logo come from your profile, and both can be selected.</p>
+                  <div className="flex items-center gap-2 text-sm font-semibold tracking-wider text-stone-900 uppercase"><Shield className="size-4 text-amber-600" />Client selection watermark</div>
+                  <p className="text-sm text-stone-500">Choose what this selection shows. The text and logo come from your profile, and both can be selected.</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button type="button" onClick={() => toggleMark("text")} className={`rounded-xl border px-3 py-3 text-left ${markKind === "text" || markKind === "both" ? "border-emerald-500 bg-emerald-50" : "border-stone-200 bg-white/70"}`}>
                       <span className="flex items-center justify-between gap-2">
-                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "text" || markKind === "both" ? "text-emerald-900" : "text-stone-600"}`}><Type className="size-3.5" />Text</span>
+                        <span className={`flex items-center gap-1.5 text-sm font-semibold ${markKind === "text" || markKind === "both" ? "text-emerald-900" : "text-stone-600"}`}><Type className="size-3.5" />Text</span>
                         {markKind === "text" || markKind === "both" ? <span className="grid size-5 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-3" /></span> : null}
                       </span>
                       <span className="mt-1 block truncate text-sm font-medium text-stone-800">{profileText || "No text saved on your profile"}</span>
@@ -627,8 +643,8 @@ export default function PhotoSelectionCreate() {
                     <button type="button" onClick={() => toggleMark("logo")} className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-left ${markKind === "logo" || markKind === "both" ? "border-emerald-500 bg-emerald-50" : "border-stone-200 bg-white/70"}`}>
                       <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-stone-900">{profileLogoPreview ? <img src={profileLogoPreview} alt="" className="h-full w-full object-contain p-1" /> : <ImageIcon className="size-4 text-stone-500" />}</span>
                       <span className="min-w-0 flex-1">
-                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${markKind === "logo" || markKind === "both" ? "text-emerald-900" : "text-stone-600"}`}><ImageIcon className="size-3.5" />Logo</span>
-                        <span className="mt-1 block text-[11px] text-stone-500">{profileLogo ? "Saved on your profile" : "No logo saved on your profile"}</span>
+                        <span className={`flex items-center gap-1.5 text-sm font-semibold ${markKind === "logo" || markKind === "both" ? "text-emerald-900" : "text-stone-600"}`}><ImageIcon className="size-3.5" />Logo</span>
+                        <span className="mt-1 block text-xs text-stone-500">{profileLogo ? "Saved on your profile" : "No logo saved on your profile"}</span>
                       </span>
                       {markKind === "logo" || markKind === "both" ? <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-3" /></span> : null}
                     </button>
@@ -666,16 +682,16 @@ export default function PhotoSelectionCreate() {
                   <div key={item.label} className="flex items-center gap-2.5 rounded-xl bg-[#fbf6f1] px-3 py-2">
                     <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#8f6834]"><item.icon className="size-3.5" /></span>
                     <span className="min-w-0">
-                      <span className="block text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">{item.label}</span>
+                      <span className="block text-xs font-semibold tracking-[0.12em] text-[#b08968] uppercase">{item.label}</span>
                       <span className="block truncate text-sm font-semibold text-stone-800">{item.value}</span>
                     </span>
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-stone-500">Publishing opens this selection for the client. The photo-selection credit was used when the selection was created.</p>
+              <p className="text-sm text-stone-500">Publishing opens this selection for the client. The photo-selection credit was used when the selection was created.</p>
               <div className="flex flex-wrap gap-1.5">
                 {STEPS.filter((item) => item.id < 5).map((item) => (
-                  <button key={item.id} type="button" onClick={() => setStep(item.id)} className="inline-flex items-center gap-1.5 rounded-full border border-[#ead8c8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6b5344] hover:border-[#c5a059]">
+                  <button key={item.id} type="button" onClick={() => setStep(item.id)} className="inline-flex items-center gap-1.5 rounded-full border border-[#ead8c8] bg-white px-2.5 py-1 text-xs font-semibold text-[#6b5344] hover:border-[#c5a059]">
                     <Pencil className="size-3 text-[#b08968]" />{item.name}
                   </button>
                 ))}
@@ -683,7 +699,7 @@ export default function PhotoSelectionCreate() {
             </div>
           ) : null}
           <div className="mt-6 flex items-center justify-between gap-3 border-t border-stone-200 pt-4">
-            {step === 1 ? <Button variant="secondary" asChild><Link href={ROUTES.dashboardPhotoSelection}><ChevronLeft className="size-4" />Back</Link></Button> : step === 3 && rulesPane === "watermark" ? <button type="button" disabled={saving} onClick={() => setRulesPane("rules")} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700">Back (Selection Rules)</button> : step === 3 ? <button type="button" disabled={saving} onClick={() => setStep(2)} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700">Cancel</button> : <Button variant="secondary" disabled={saving || Boolean(work)} onClick={() => setStep((value) => value - 1)}><ChevronLeft className="size-4" />Back</Button>}
+            {step === 1 ? <Button variant="secondary" asChild><Link href={ROUTES.dashboardPhotoSelection}><ChevronLeft className="size-4" />Back</Link></Button> : step === 3 && rulesPane === "watermark" ? <button type="button" disabled={saving} onClick={() => setRulesPane("rules")} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700">Back (Selection Rules)</button> : step === 3 ? <button type="button" disabled={saving} onClick={() => setStep(2)} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700">Cancel</button> : <Button variant="secondary" disabled={saving || Boolean(work)} onClick={() => setStep((value) => value - 1)}><ChevronLeft className="size-4" />Back</Button>}
             <div className="flex gap-2">
               {step === 1 ? <button type="button" disabled={saving} onClick={() => go("done")} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{saving ? "Saving…" : "Done"}</button> : null}
               {step === 3 && rulesPane === "rules" ? <button type="button" disabled={saving} onClick={openWatermark} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : null}Next: Watermark & Security <ArrowRight className="size-3.5" /></button> : null}
@@ -703,12 +719,12 @@ export default function PhotoSelectionCreate() {
               <h2 className="mt-2 font-sans text-lg font-bold text-stone-900">Selection published</h2>
             </div>
             <div className="px-6 py-4">
-              <p className="break-all text-xs text-stone-500">{typeof window === "undefined" ? "" : `${window.location.origin}/photo-selection/${published.shareToken}`}</p>
+              <p className="break-all text-sm text-stone-500">{typeof window === "undefined" ? "" : `${window.location.origin}/photo-selection/${published.shareToken}`}</p>
               <p className="mt-2 font-mono text-xl tracking-[0.28em] text-stone-800">{published.accessCode}</p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/photo-selection/${published.shareToken}`)} className={forwardButtonClass}>Copy link</button>
-                <button type="button" onClick={() => { const phone = phoneDigits(form.whatsapp || form.phone); const link = `${window.location.origin}/photo-selection/${published.shareToken}`; const text = encodeURIComponent(clientShareMessage({ clientName: form.clientName, studioName: user?.studio_name, expiry: form.selectionDeadline, link, pin: published.accessCode, welcome: form.welcomeMessage })); window.open(phone ? `https://api.whatsapp.com/send?phone=91${phone}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`, "_blank"); }} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">WhatsApp</button>
-                <Link href={ROUTES.dashboardPhotoSelectionView(published.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-xs font-bold text-stone-700">Open selection</Link>
+                <button type="button" onClick={() => { const phone = phoneDigits(form.whatsapp || form.phone); const link = `${window.location.origin}/photo-selection/${published.shareToken}`; const text = encodeURIComponent(clientShareMessage({ clientName: form.clientName, studioName: user?.studio_name, expiry: form.selectionDeadline, link, pin: published.accessCode, welcome: form.welcomeMessage })); window.open(phone ? `https://api.whatsapp.com/send?phone=91${phone}&text=${text}` : `https://api.whatsapp.com/send?text=${text}`, "_blank"); }} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-sm font-bold text-stone-700">WhatsApp</button>
+                <Link href={ROUTES.dashboardPhotoSelectionView(published.id)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#ead8c8] bg-white px-4 py-2.5 text-sm font-bold text-stone-700">Open selection</Link>
               </div>
             </div>
           </div>
@@ -722,8 +738,8 @@ export default function PhotoSelectionCreate() {
 function IconField({ icon, label, required = false, value, onChange, placeholder = "", type = "text" }) {
   return (
     <label className="block">
-      <span className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-stone-700">{icon}{label}{required ? " *" : ""}</span>
-      <input type={type} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs outline-none focus:ring-2 focus:ring-amber-500" />
+      <span className="mb-1.5 flex items-center gap-1.5 text-sm font-bold text-stone-700">{icon}{label}{required ? " *" : ""}</span>
+      <input type={type} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
     </label>
   );
 }
@@ -731,14 +747,14 @@ function IconField({ icon, label, required = false, value, onChange, placeholder
 function PhoneHint({ value, label }) {
   if (!value) return null;
   const valid = /^[6-9]\d{9}$/.test(value);
-  return <p className={`mt-1 pl-1 text-[10px] font-medium ${valid ? "text-emerald-600" : "text-amber-600"}`}>{valid ? <><Check className="mr-1 inline size-3" />Valid 10-digit {label}: {value}</> : `${value.length}/10 digits entered (must start with 6, 7, 8, or 9)`}</p>;
+  return <p className={`mt-1 pl-1 text-xs font-medium ${valid ? "text-emerald-600" : "text-amber-600"}`}>{valid ? <><Check className="mr-1 inline size-3" />Valid 10-digit {label}: {value}</> : `${value.length}/10 digits entered (must start with 6, 7, 8, or 9)`}</p>;
 }
 
 function PhoneField({ label, icon, value, onChange, placeholder }) {
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-xs font-bold text-stone-700">{icon}{label}</span><span className="text-[10px] text-stone-400">10 digits (starts with 6-9)</span></div>
-      <div className="relative"><span className="absolute top-2.5 left-3 flex items-center gap-1 text-xs font-bold text-stone-500">🇮🇳 +91</span><input inputMode="numeric" maxLength={10} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pr-3 pl-16 font-mono text-xs tracking-wide outline-none focus:ring-2 focus:ring-amber-500" /></div>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"><span className="flex items-center gap-1.5 text-sm font-bold text-stone-700">{icon}{label}</span><span className="text-xs text-stone-400">10 digits (starts with 6-9)</span></div>
+      <div className="relative"><span className="absolute top-1/2 left-3 flex -translate-y-1/2 items-center gap-1 text-sm font-bold text-stone-500">🇮🇳 +91</span><input inputMode="numeric" maxLength={10} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pr-3 pl-16 font-mono text-sm tracking-wide outline-none focus:ring-2 focus:ring-amber-500" /></div>
       <PhoneHint value={value} label="mobile" />
     </div>
   );

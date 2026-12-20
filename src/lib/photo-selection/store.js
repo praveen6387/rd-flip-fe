@@ -257,6 +257,13 @@ export async function addPhotos(id, files, onProgress, publish = false) {
 }
 export async function rotatePhoto(albumId, id) { return (await request(`${root}${albumId}/photos/${id}/`, json({ action: "rotate" }))).photo; }
 export async function removePhoto(albumId, id) { await request(`${root}${albumId}/photos/${id}/`, { method: "DELETE" }); }
+export async function deleteSelectionCategory(albumId, category) {
+  return (await request(`${root}${albumId}/categories/`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category: category || "" }),
+  })).album;
+}
 export async function deleteAlbum(id) { await request(`${root}${id}/`, { method: "DELETE" }); }
 function withSelectionAccess(options, access = {}) {
   const headers = { ...(options.headers || {}) };

@@ -18,13 +18,14 @@ import { rotationClass } from "../Gallery/rotation";
 import { selectionRuleText } from "@/lib/photo-selection/rules";
 import SelectionProgress from "../_builder/SelectionProgress";
 import NexpicCanvas from "../_builder/NexpicCanvas";
+import DateField from "../_builder/DateField";
 
-const viewGold = "inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-xs font-bold text-white shadow-sm shadow-amber-700/30 hover:bg-amber-600 disabled:opacity-50";
-const viewQuiet = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-stone-50 px-3.5 text-xs font-semibold text-stone-800 shadow-sm hover:bg-white disabled:opacity-50";
-const viewDanger = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 shadow-sm hover:bg-rose-100 disabled:opacity-50";
+const viewGold = "inline-flex h-9 items-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-sm font-bold text-white shadow-sm shadow-amber-700/30 hover:bg-amber-600 disabled:opacity-50";
+const viewQuiet = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-stone-300 bg-stone-50 px-3.5 text-sm font-semibold text-stone-800 shadow-sm hover:bg-white disabled:opacity-50";
+const viewDanger = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3.5 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-100 disabled:opacity-50";
 
 function folderChip(active, small) {
-  return `rounded-full px-3 whitespace-nowrap font-semibold ${small ? "py-1 text-[11px]" : "py-1.5 text-xs"} ${active ? "bg-amber-700 text-white" : "border border-[#ead8c8] bg-white text-[#6b5344]"}`;
+  return `rounded-full px-3 whitespace-nowrap font-semibold ${small ? "py-1 text-sm" : "py-1.5 text-sm"} ${active ? "bg-amber-700 text-white" : "border border-[#ead8c8] bg-white text-[#6b5344]"}`;
 }
 
 function localToday() {
@@ -149,7 +150,7 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
       <div className="flex items-center justify-between gap-3 border-b border-[#f0e2d6] px-3 py-2.5">
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold text-stone-900">{album.folderName}</h2>
-          <p className="truncate text-xs text-[#8a6a52]">{album.clientName || "Client"} · {album.photoCount} photos · {folderStatus.label}</p>
+          <p className="truncate text-sm text-[#8a6a52]">{album.clientName || "Client"} · {album.photoCount} photos · {folderStatus.label}</p>
         </div>
         {backToFolders}
       </div>
@@ -159,15 +160,15 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
           ["Access code", album.accessCode || "Not set"],
         ].map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-xl bg-[#fbf6f1] px-3 py-2">
-            <p className="text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">{label}</p>
+            <p className="text-sm font-semibold tracking-[0.12em] text-[#b08968] uppercase">{label}</p>
             <p className="truncate text-sm font-semibold text-stone-800" title={value}>{value}</p>
           </div>
         ))}
         {album.selectionDeadline ? (
           <div className={`col-span-2 rounded-xl px-3 py-2 ${album.deadlinePassed ? "border border-rose-200 bg-rose-50" : "bg-[#fbf6f1]"}`}>
-            <p className={`text-[10px] font-semibold tracking-[0.12em] uppercase ${album.deadlinePassed ? "text-rose-700" : "text-[#b08968]"}`}>Deadline</p>
+            <p className={`text-sm font-semibold tracking-[0.12em] uppercase ${album.deadlinePassed ? "text-rose-700" : "text-[#b08968]"}`}>Deadline</p>
             <p className="text-sm font-semibold text-stone-800">{deadlineLabel(album.selectionDeadline)}{album.deadlinePassed ? " · Passed" : ""}</p>
-            {album.reopenRequested ? <p className="text-[11px] font-bold text-rose-800">Client asked to reopen this selection</p> : null}
+            {album.reopenRequested ? <p className="text-sm font-bold text-rose-800">Client asked to reopen this selection</p> : null}
             {album.deadlinePassed ? (
               <form className="mt-2 flex flex-wrap gap-2" onSubmit={async (event) => {
                 event.preventDefault();
@@ -183,14 +184,14 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
                   setBusy(false);
                 }
               }}>
-                <input type="date" required min={localToday()} value={nextDeadline} onChange={(event) => setNextDeadline(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs" />
-                {nextDeadline ? <button type="submit" disabled={busy} className="inline-flex h-9 items-center rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">{busy ? <Loader2 className="size-3.5 animate-spin" /> : null}Extend</button> : null}
+                <DateField value={nextDeadline} onChange={setNextDeadline} min={localToday()} placeholder="Select new deadline" className="min-w-0 flex-1" />
+                {nextDeadline ? <button type="submit" disabled={busy} className="inline-flex h-9 items-center rounded-lg bg-rose-600 px-3 text-sm font-bold text-white">{busy ? <Loader2 className="size-3.5 animate-spin" /> : null}Extend</button> : null}
               </form>
             ) : null}
           </div>
         ) : null}
         <div className="col-span-2 rounded-xl bg-[#fbf6f1] px-3 py-2">
-          <p className="text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Selection</p>
+          <p className="text-sm font-semibold tracking-[0.12em] text-[#b08968] uppercase">Selection</p>
           <p className="text-sm font-semibold text-stone-800">{`${selectionRuleText(album.rules)}${album.rules?.confirmedByName ? ` Confirmed by ${album.rules.confirmedByName}.` : ""}${album.status === "selected" && album.rules?.totalExtraCharge > 0 ? ` Extra quote ₹${album.rules.totalExtraCharge}.` : ""}`}</p>
         </div>
       </div>
@@ -208,19 +209,19 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
     </div>
     <div className="mb-3 space-y-2 rounded-2xl border border-[#ead8c8] bg-white px-3 py-2.5">
       <div className="flex items-center gap-3">
-        <span className="w-20 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Folder</span>
+        <span className="w-24 shrink-0 whitespace-nowrap text-sm font-semibold tracking-[0.08em] text-[#b08968] uppercase">Folder</span>
         <div className="flex min-w-0 gap-1.5 overflow-x-auto">
           <button type="button" onClick={() => { setFolder("All"); setNested("All"); }} className={folderChip(folder === "All")}>All ({folderTotal})</button>
           {categories.map((name) => <button key={name} type="button" onClick={() => { setFolder(name); setNested("All"); }} className={folderChip(folder === name)}>{name} ({folderCounts[name] || 0})</button>)}
         </div>
       </div>
       {subfolders.length ? <div className="flex items-center gap-3">
-        <span className="w-20 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Uploaded</span>
+        <span className="w-24 shrink-0 whitespace-nowrap text-sm font-semibold tracking-[0.08em] text-[#b08968] uppercase">Uploaded</span>
         <div className="flex min-w-0 gap-1.5 overflow-x-auto">{["All", ...subfolders].map((name) => <button key={name} type="button" onClick={() => setNested(name)} className={folderChip(nested === name, true)}>{name === "All" ? `All (${folder === "All" ? folderTotal : folderCounts[folder] || 0})` : `${name} (${subCounts[name] || 0})`}</button>)}</div>
       </div> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <span className="w-20 shrink-0 text-[10px] font-semibold tracking-[0.12em] text-[#b08968] uppercase">Photos</span>
+          <span className="w-24 shrink-0 whitespace-nowrap text-sm font-semibold tracking-[0.08em] text-[#b08968] uppercase">Photos</span>
           <div className="flex gap-1.5">{[["all", "All"], ["selected", "Selected"], ["unselected", "Not selected"]].map(([value, label]) => <button key={value} type="button" onClick={() => { filterTouched.current = true; setPicked(value); }} className={folderChip(picked === value)}>{label} ({showCounts[value]})</button>)}</div>
         </div>
         {selected && picked === "selected" ? (
@@ -234,19 +235,19 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
       {shownPhotos.slice(0, shownCount).map(photo => <figure key={photo.id} className={`overflow-hidden rounded-2xl bg-stone-100 ${photo.selected ? "ring-4 ring-rose-500" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={photo.imageUrl} alt={photo.name} loading="lazy" className={`aspect-square w-full object-cover ${rotationClass(photo.rotation)}`} />
-        <figcaption className="truncate p-2 text-xs">{photo.selected ? "✓ Selected · " : ""}{photo.rating ? `${photo.rating}★ · ` : ""}{photo.coverType ? `${photo.coverType} cover · ` : ""}{photo.notes ? `${photo.notes} · ` : ""}{photo.name}</figcaption>
-        {canEditPhotos && <button disabled={busy} className="px-2 pb-2 text-xs text-rose-500" onClick={() => action(() => removePhoto(albumId, photo.id))}>Remove</button>}
+        <figcaption className="truncate p-2 text-sm">{photo.selected ? "✓ Selected · " : ""}{photo.rating ? `${photo.rating}★ · ` : ""}{photo.coverType ? `${photo.coverType} cover · ` : ""}{photo.notes ? `${photo.notes} · ` : ""}{photo.name}</figcaption>
+        {canEditPhotos && <button disabled={busy} className="px-2 pb-2 text-sm text-rose-500" onClick={() => action(() => removePhoto(albumId, photo.id))}>Remove</button>}
       </figure>)}
     </div>
-    {shownPhotos.length > shownCount ? <button type="button" onClick={() => setShownCount((count) => count + 60)} className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700">Show more photos ({shownPhotos.length - shownCount} left)</button> : null}
+    {shownPhotos.length > shownCount ? <button type="button" onClick={() => setShownCount((count) => count + 60)} className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700">Show more photos ({shownPhotos.length - shownCount} left)</button> : null}
     {confirmDelete && typeof document !== "undefined" ? createPortal(
       <div className="fixed inset-0 z-50 grid place-items-center bg-[#fdf7f4]/70 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="delete-folder-title">
         <div className="w-full max-w-sm rounded-2xl border border-[#ead8c8] bg-white p-5 text-stone-900 shadow-xl">
           <h2 id="delete-folder-title" className="text-base font-bold">Delete this selection?</h2>
           <p className="mt-1 text-sm text-stone-600">“{album.folderName}” and its photos will be removed. This cannot be undone.</p>
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold text-stone-700 disabled:opacity-50">Cancel</button>
-            <button type="button" disabled={busy} onClick={removeFolder} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60">{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}{busy ? "Deleting…" : "Delete"}</button>
+            <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-200 px-3 py-2 text-sm font-semibold text-stone-700 disabled:opacity-50">Cancel</button>
+            <button type="button" disabled={busy} onClick={removeFolder} className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-bold text-white disabled:opacity-60">{busy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}{busy ? "Deleting…" : "Delete"}</button>
           </div>
         </div>
       </div>,

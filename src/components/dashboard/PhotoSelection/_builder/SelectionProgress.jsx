@@ -18,15 +18,17 @@ export default function SelectionProgress({ state }) {
           : ratio * 35;
   const label = state.phase === "done"
     ? "Folder saved"
-    : state.phase === "save"
+      : state.phase === "save"
       ? "Saving the folder"
+      : state.phase === "delete"
+        ? "Deleting the folder"
       : state.phase === "optimize"
         ? `Preparing ${current} of ${state.total || total}`
         : `Uploading ${current} of ${state.total || total}`;
 
   return (
     <div className="w-full" role="status" aria-live="polite">
-      <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-stone-600">
+      <p className="mb-1 flex items-center gap-1.5 text-sm font-medium text-stone-600">
         <Loader2 className={`size-3.5 shrink-0 text-sky-600 ${state.phase === "done" ? "" : "animate-spin"}`} />
         {label}
       </p>
