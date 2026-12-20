@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Folder, FolderTree, Image as ImageIcon, Loader2, Pencil, Plus, UploadCloud, X } from "lucide-react";
-import { sourceRelativePath } from "@/lib/photo-selection/folder";
+import { selectionUploadPath, sourceRelativePath, visibleSubfolder } from "@/lib/photo-selection/folder";
 import { collectDirectoryFiles } from "@/lib/photo-selection/originals";
 import SelectionProgress from "../_builder/SelectionProgress";
 
@@ -38,9 +38,10 @@ async function scanEntry(entry, path = "") {
   return nested.flat();
 }
 
-export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, disabled = false, onUpload, onRememberFolder, work = null }) {
+export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, disabled = false, onUpload, onRememberFolder, onError, error = "", work = null }) {
   const folderRef = useRef(null);
   const fileRef = useRef(null);
+  const errorRef = useRef(null);
   const [active, setActive] = useState("Pre-Wedding");
   const [custom, setCustom] = useState([]);
   const [hidden, setHidden] = useState([]);
@@ -57,10 +58,12 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
   const uploadedCategories = categories.filter((name) => countOf(name) > 0);
   const categorized = uploadedCategories.reduce((total, name) => total + countOf(name), 0);
   const uncategorized = Math.max(0, photoCount - categorized);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
   const queueStructure = queue.reduce((structure, file) => {
-    const parts = String(file.selectionRelativePath || file.name).split("/").filter(Boolean);
     const main = file.selectionCategory || active;
-    const sub = parts.length > 1 ? parts.slice(0, -1).join(" / ") : "Photos";
+    const sub = visibleSubfolder(file.selectionRelativePath || file.name) || "Photos";
     structure[main] = structure[main] || {};
     structure[main][sub] = structure[main][sub] || [];
     structure[main][sub].push(file);
@@ -105,29 +108,43 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
   }
 
   function enqueue(fileList) {
-    const files = [...fileList].filter((file) => file.type?.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name));
-    if (!files.length || disabled) return;
-    setQueue((current) => {
-      const seen = new Set(current.map((file) => file.selectionRelativePath || file.name));
-      const next = [];
-      for (const file of files) {
-        const path = file.selectionRelativePath || occasionRelativePath(file);
-        if (seen.has(path)) continue;
-        file.selectionRelativePath = path;
-        file.selectionCategory = active;
-        seen.add(path);
-        next.push(file);
-      }
-      return [...current, ...next];
-    });
+    if (disabled) return;
+    const incoming = [...(fileList || [])];
+    const files = incoming.filter((file) => file.type?.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name));
+    const skipped = incoming.length - files.length;
+    if (!files.length) {
+      onError?.(incoming.length ? "Choose JPG, PNG, or WebP photos." : "No photos were found in that selection.");
+      return;
+    }
+    const seen = new Set(queue.map((file) => file.selectionRelativePath || selectionUploadPath(file)));
+    const next = [];
+    for (const file of files) {
+      const path = selectionUploadPath(file);
+      if (seen.has(path)) continue;
+      file.selectionRelativePath = path;
+      file.selectionCategory = active;
+      seen.add(path);
+      next.push(file);
+    }
+    if (!next.length) {
+      onError?.("Those photos are already in the queue.");
+      return;
+    }
+    setQueue((current) => [...current, ...next]);
+    if (skipped) onError?.(`${skipped} ${skipped === 1 ? "file was" : "files were"} skipped. Choose JPG, PNG, or WebP photos.`);
   }
 
   async function startUpload() {
     if (!queue.length || disabled) return;
     const batch = queue;
     setQueue([]);
-    const started = await onUpload(batch, active);
-    if (started !== true) setQueue(batch);
+    try {
+      const started = await onUpload(batch, active);
+      if (started !== true) setQueue(batch);
+    } catch (uploadError) {
+      setQueue(batch);
+      onError?.(uploadError.message || "Photo upload failed.");
+    }
   }
 
   function send(fileList) {
@@ -144,6 +161,8 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
         return;
       } catch (error) {
         if (error?.name === "AbortError") return;
+        onError?.(error.message || "Could not read that folder.");
+        return;
       }
     }
     folderRef.current?.click();
@@ -152,16 +171,20 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
   async function dropFiles(event) {
     event.preventDefault();
     setDragOver(false);
-    const items = [...(event.dataTransfer?.items || [])];
-    const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
-    if (entries.length) {
-      const scanned = (await Promise.all(entries.map((entry) => scanEntry(entry)))).flat();
-      if (scanned.length) {
-        send(scanned);
-        return;
+    try {
+      const items = [...(event.dataTransfer?.items || [])];
+      const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+      if (entries.length) {
+        const scanned = (await Promise.all(entries.map((entry) => scanEntry(entry)))).flat();
+        if (scanned.length) {
+          send(scanned);
+          return;
+        }
       }
+      send(event.dataTransfer?.files || []);
+    } catch (error) {
+      onError?.(error.message || "Could not read the dropped photos.");
     }
-    send(event.dataTransfer?.files || []);
   }
 
   return (
@@ -224,6 +247,7 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
         <input ref={folderRef} className="hidden" type="file" multiple webkitdirectory="" directory="" disabled={disabled} onChange={(event) => { send(event.target.files); event.target.value = ""; }} />
         <input ref={fileRef} className="hidden" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={(event) => { send(event.target.files); event.target.value = ""; }} />
       </div>
+      {error ? <p ref={errorRef} role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
       {queue.length ? (
         <div className="mt-5 space-y-3 border-t border-stone-100 pt-4">
           <div className="flex items-center justify-between text-xs">

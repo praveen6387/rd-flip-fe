@@ -1,10 +1,30 @@
 import { authenticatedFetch, getAccessToken } from "@/lib/api/client/auth";
 
+function readableRequestError(error, fallback) {
+  if (error?.name === "AbortError" || error?.name === "TimeoutError") return error;
+  if (error?.name === "TypeError" || error?.message === "Failed to fetch") {
+    return new Error("Could not reach the server. Check the connection and try again.");
+  }
+  return error instanceof Error ? error : new Error(fallback);
+}
+
 async function request(path, options = {}, publicRequest = false) {
-  const response = await (publicRequest ? fetch : authenticatedFetch)(path, options);
+  let response;
+  try {
+    response = await (publicRequest ? fetch : authenticatedFetch)(path, options);
+  } catch (error) {
+    throw readableRequestError(error, "Could not reach the server. Check the connection and try again.");
+  }
   const result = await response.json().catch(() => null);
   if (!response.ok || result?.status === "fail") {
-    const error = new Error(result?.message || "Could not load photo selection.");
+    const message = result?.message || result?.details || (
+      response.status === 401
+        ? "Please sign in again."
+        : response.status >= 500
+          ? "The server could not complete this request."
+          : "Could not complete this request."
+    );
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }
@@ -118,7 +138,7 @@ async function uploadSelectionFile(id, file) {
         headers: { "Content-Type": signed.contentType || contentType },
         body: file,
       }, 90000);
-      if (!put.ok) throw new Error("Direct upload failed");
+      if (!put.ok) throw new Error(`Direct upload failed (${put.status}).`);
       return {
         name: signed.name,
         originalRelativePath: signed.originalRelativePath,
@@ -130,7 +150,7 @@ async function uploadSelectionFile(id, file) {
     } catch (error) {
       lastError = error?.name === "AbortError" || error?.name === "TimeoutError"
         ? new Error("Photo upload timed out.")
-        : error;
+        : readableRequestError(error, "Photo upload failed.");
     }
   }
   const body = new FormData();
@@ -138,8 +158,8 @@ async function uploadSelectionFile(id, file) {
   body.append("originalRelativePath", originalRelativePath);
   try {
     return await request(`/selection-upload/${id}`, { method: "POST", body, signal: AbortSignal.timeout(90000) });
-  } catch {
-    throw lastError || new Error("Photo upload failed.");
+  } catch (fallbackError) {
+    throw readableRequestError(fallbackError?.message ? fallbackError : lastError, "Photo upload failed.");
   }
 }
 

@@ -1,4 +1,4 @@
-import { sourceRelativePath } from "@/lib/photo-selection/folder";
+import { selectionUploadPath } from "@/lib/photo-selection/folder";
 
 const COMPRESS_CONCURRENCY = 2;
 const UPLOAD_CONCURRENCY = 4;
@@ -110,16 +110,30 @@ function optimizeInWorker(file, attempt = 0) {
   });
 }
 
+function photoLabel(file) {
+  return file?.selectionRelativePath || file?.name || "Photo";
+}
+
+function withPhotoName(file, error, fallback) {
+  const label = photoLabel(file);
+  const message = error?.message || fallback;
+  return new Error(message.includes(label) ? message : `${label}: ${message}`);
+}
+
 export async function prepareSelectionPhoto(file) {
-  const optimized = await optimizeInWorker(file);
-  const prepared = new File([optimized.blob], file.name, {
-    type: optimized.blob.type || file.type || "image/jpeg",
-    lastModified: file.lastModified,
-  });
-  prepared.selectionRelativePath =
-    file.selectionRelativePath || sourceRelativePath(file);
-  prepared.selectionCategory = file.selectionCategory || "";
-  return prepared;
+  try {
+    const optimized = await optimizeInWorker(file);
+    const prepared = new File([optimized.blob], file.name, {
+      type: optimized.blob.type || file.type || "image/jpeg",
+      lastModified: file.lastModified,
+    });
+    prepared.selectionRelativePath =
+      file.selectionRelativePath || selectionUploadPath(file);
+    prepared.selectionCategory = file.selectionCategory || "";
+    return prepared;
+  } catch (error) {
+    throw withPhotoName(file, error, "Could not prepare this photo.");
+  }
 }
 
 export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
@@ -130,6 +144,7 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
   let finished = 0;
   let compressorsDone = 0;
   let failed = false;
+  let failure = null;
   let epoch = 0;
   const waiters = [];
   let lastReport = 0;
@@ -166,7 +181,8 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
         if (failed || compressCursor >= files.length) return;
         const index = compressCursor;
         compressCursor += 1;
-        const file = await prepareSelectionPhoto(files[index]);
+        const source = files[index];
+        const file = await prepareSelectionPhoto(source);
         files[index] = null;
         if (failed) return;
         ready.push({ index, file });
@@ -176,6 +192,7 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
       }
     } catch (error) {
       failed = true;
+      failure = failure || error;
       notify();
       throw error;
     } finally {
@@ -194,12 +211,17 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
           continue;
         }
         notify();
-        uploaded[item.index] = await uploadOne(item.file, item.index);
+        try {
+          uploaded[item.index] = await uploadOne(item.file, item.index);
+        } catch (error) {
+          throw withPhotoName(item.file, error, "Photo upload failed.");
+        }
         finished += 1;
         report();
       }
     } catch (error) {
       failed = true;
+      failure = failure || error;
       notify();
       throw error;
     }
@@ -215,7 +237,7 @@ export async function prepareAndUploadSelection(files, uploadOne, onProgress) {
 
   report(true);
   if (failed || uploaded.some((item) => !item)) {
-    throw new Error("Photo upload failed.");
+    throw failure || new Error("Photo upload failed.");
   }
   return uploaded;
 }

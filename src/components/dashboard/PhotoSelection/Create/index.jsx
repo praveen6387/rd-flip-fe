@@ -10,7 +10,7 @@ import PagePanel from "@/components/dashboard/_builder/PagePanel";
 import { useAuth } from "@/components/auth";
 import { hasPhotoSelectionCredit } from "@/lib/credits";
 import { ROUTES } from "@/lib/routes";
-import { sourceRelativePath } from "@/lib/photo-selection/folder";
+import { selectionUploadPath } from "@/lib/photo-selection/folder";
 import { createDraft, getAlbumSummary, publishAlbum, removeSelectionUploads, saveDraft, saveSelectionPhotos, uploadSelectionPhoto } from "@/lib/photo-selection/store";
 import { acceptedSelectionFiles, clientShareMessage } from "../_builder/panel";
 import { prepareAndUploadSelection } from "../_builder/prepare";
@@ -265,11 +265,18 @@ export default function PhotoSelectionCreate() {
     savedForm.current = comparableForm({ ...nextForm, accessCode: code });
   }
 
+  function showError(message) {
+    const text = message || "Something went wrong.";
+    setError(text);
+    toast.error(text);
+  }
+
   function assertSavable(nextStep) {
     const body = payload(nextStep);
     if (body.phone && !/^[6-9]\d{9}$/.test(body.phone)) throw new Error("Enter a 10-digit mobile number starting with 6, 7, 8, or 9.");
     if (body.whatsapp && !/^[6-9]\d{9}$/.test(body.whatsapp)) throw new Error("Enter a 10-digit WhatsApp number starting with 6, 7, 8, or 9.");
     if (!String(body.folderName || "").trim() || !String(body.clientName || "").trim()) throw new Error("Couple name and client name are required.");
+    if (nextStep >= 3 && photoCount < 1) throw new Error("Upload at least one photo before continuing.");
     if (nextStep >= 4) {
       const message = rulesLimitError();
       if (message) throw new Error(message);
@@ -279,8 +286,7 @@ export default function PhotoSelectionCreate() {
   function openWatermark() {
     const message = rulesLimitError();
     if (message) {
-      setError(message);
-      toast.error(message);
+      showError(message);
       return;
     }
     setError("");
@@ -320,7 +326,7 @@ export default function PhotoSelectionCreate() {
 
   async function updateShare() {
     if (!albumId) {
-      setError("Save the selection before updating the access code.");
+      showError("Save the selection before updating the access code.");
       return;
     }
     const previous = accessCode;
@@ -338,8 +344,7 @@ export default function PhotoSelectionCreate() {
       toast.success(`Access code ${saved} saved`);
     } catch (saveError) {
       setAccessCode(previous);
-      setError(saveError.message || "Could not update the access code.");
-      toast.error(saveError.message || "Could not update the access code.");
+      showError(saveError.message || "Could not update the access code.");
     } finally {
       setUpdatingCode(false);
     }
@@ -359,7 +364,7 @@ export default function PhotoSelectionCreate() {
       setStep(savedStep);
       router.replace(`${ROUTES.dashboardPhotoSelectionNew}?album=${album.id}&step=${savedStep}`);
     } catch (saveError) {
-      setError(saveError.message);
+      showError(saveError.message);
     } finally {
       setSaving(false);
     }
@@ -370,15 +375,15 @@ export default function PhotoSelectionCreate() {
     const filtered = acceptedSelectionFiles(chosen);
     const accepted = [...filtered.accepted, ...chosen.filter((file) => !filtered.accepted.includes(file) && /\.(jpe?g|png|webp)$/i.test(file.name))];
     if (!accepted.length) {
-      setError("Choose JPG, PNG, or WebP photos.");
+      showError("Choose JPG, PNG, or WebP photos.");
       return false;
     }
     accepted.forEach((file) => {
-      if (!file.selectionRelativePath) file.selectionRelativePath = sourceRelativePath(file);
+      file.selectionRelativePath = selectionUploadPath(file);
       file.selectionCategory = file.selectionCategory || category;
     });
     if (new Set(accepted.map((file) => file.selectionRelativePath)).size !== accepted.length) {
-      setError("Two photos in this folder share the same name and subfolder.");
+      showError("Two photos in this folder share the same name and subfolder.");
       return false;
     }
     const alreadySaved = savedPathsRef.current;
@@ -474,7 +479,7 @@ export default function PhotoSelectionCreate() {
         );
       }
       const savedNow = savedPathsRef.current.size;
-      setError(`${uploadError.message || saveError?.message || "Photo upload failed."} ${savedNow} photos are saved. Upload the same folder again to continue with the rest.`);
+      showError(`${uploadError.message || saveError?.message || "Photo upload failed."} ${savedNow} photos are saved. Upload the same folder again to continue with the rest.`);
       return false;
     } finally {
       setWork(null);
@@ -491,11 +496,11 @@ export default function PhotoSelectionCreate() {
       return;
     }
     if ((mark.kind === "text" || mark.kind === "both") && !profileText) {
-      setError("Save a watermark text on your profile first.");
+      showError("Save a watermark text on your profile first.");
       return;
     }
     if ((mark.kind === "logo" || mark.kind === "both") && !profileLogo) {
-      setError("Save a studio logo on your profile first.");
+      showError("Save a studio logo on your profile first.");
       return;
     }
     setSaving(true);
@@ -507,7 +512,7 @@ export default function PhotoSelectionCreate() {
       }
       await go(4);
     } catch (saveError) {
-      setError(saveError.message || "Could not save the watermark.");
+      showError(saveError.message || "Could not save the watermark.");
       setSaving(false);
     }
   }
@@ -519,7 +524,7 @@ export default function PhotoSelectionCreate() {
       if (!formUnchanged()) await persist(5);
       setPublished(await publishAlbum(albumId));
     } catch (publishError) {
-      setError(publishError.message);
+      showError(publishError.message);
     } finally {
       setSaving(false);
     }
@@ -560,7 +565,7 @@ export default function PhotoSelectionCreate() {
             );
           })}
         </div> : null}
-        {error ? <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+        {error && step !== 2 ? <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p> : null}
         <div className="overflow-hidden rounded-[28px] border border-stone-200 bg-white p-6 shadow-sm">
           {step === 1 ? <StepIntro icon={User} title="Couple & Client Details" step={1}>Fill client and couple contact details and click <strong>Done</strong>. {albumId ? "You can upload photos and set selection rules right after." : "Creating this selection uses one photo-selection credit."}</StepIntro> : null}
           {step === 2 ? <StepIntro icon={UploadCloud} title="Upload Photographs & Folders" step={2} count={photoCount}>Upload photos or select entire ceremony folders. Subfolders are kept and filed under the active folder.</StepIntro> : null}
@@ -596,7 +601,7 @@ export default function PhotoSelectionCreate() {
               </div>
             </div>
           ) : null}
-          {step === 2 ? <OccasionUpload photoCount={photoCount} categoryCounts={categoryCounts} disabled={Boolean(work) || !albumId} work={work} onUpload={uploadChosen} onRememberFolder={(handle) => rememberSelectionFolder(albumId, handle)} /> : null}
+          {step === 2 ? <OccasionUpload photoCount={photoCount} categoryCounts={categoryCounts} disabled={Boolean(work) || !albumId} work={work} error={error} onError={showError} onUpload={uploadChosen} onRememberFolder={(handle) => rememberSelectionFolder(albumId, handle)} /> : null}
           {step === 3 ? (
             <div>
               <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-3">

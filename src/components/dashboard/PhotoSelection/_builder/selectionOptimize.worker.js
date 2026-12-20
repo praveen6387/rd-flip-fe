@@ -20,7 +20,12 @@ async function optimize(file) {
   if (file.size > MAX_SOURCE_BYTES) {
     throw new Error("Each photo must be 80 MB or smaller.");
   }
-  const bitmap = await createImageBitmap(file);
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("Could not read this photo.");
+  }
   const sourceW = bitmap.width;
   const sourceH = bitmap.height;
   const isJpeg =
