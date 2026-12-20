@@ -41,7 +41,7 @@ export async function POST(request, { params }) {
       albumId,
     });
     objectKey = uploaded.key;
-    const uploadExpires = Math.floor(Date.now() / 1000) + 600;
+    const uploadExpires = Math.floor(Date.now() / 1000) + 3600;
     const uploadProof = createHmac("sha256", secret).update(`${albumId}:${objectKey}:${photo.name}:${originalRelativePath}:${uploadExpires}`).digest("hex");
     return Response.json({
       status: "success",
@@ -68,6 +68,7 @@ export async function DELETE(request, { params }) {
   }
   const body = await request.json().catch(() => null);
   const keys = Array.isArray(body?.keys) ? body.keys : [];
-  await Promise.all(keys.map((key) => deleteSelectionImage(ownedSelectionKey(albumId, key)).catch(() => {})));
+  const owned = keys.map((key) => ownedSelectionKey(albumId, key)).filter(Boolean).slice(0, 50);
+  await Promise.all(owned.map((key) => deleteSelectionImage(key).catch(() => {})));
   return Response.json({ status: "success", data: { removed: keys.length } });
 }

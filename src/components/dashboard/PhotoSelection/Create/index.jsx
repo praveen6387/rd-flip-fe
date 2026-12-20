@@ -11,7 +11,7 @@ import { useAuth } from "@/components/auth";
 import { hasPhotoSelectionCredit } from "@/lib/credits";
 import { ROUTES } from "@/lib/routes";
 import { sourceRelativePath } from "@/lib/photo-selection/folder";
-import { createDraft, getAlbum, publishAlbum, removeSelectionUploads, rotatePhoto, saveDraft, saveSelectionPhotos, uploadSelectionPhoto } from "@/lib/photo-selection/store";
+import { createDraft, getAlbumSummary, publishAlbum, removeSelectionUploads, saveDraft, saveSelectionPhotos, uploadSelectionPhoto } from "@/lib/photo-selection/store";
 import { acceptedSelectionFiles, clientShareMessage } from "../_builder/panel";
 import { prepareAndUploadSelection } from "../_builder/prepare";
 import OccasionUpload from "./OccasionUpload";
@@ -135,7 +135,8 @@ export default function PhotoSelectionCreate() {
   const [albumId, setAlbumId] = useState(resumeId);
   const [form, setForm] = useState(emptyForm);
   const [photoCount, setPhotoCount] = useState(0);
-  const [photos, setPhotos] = useState([]);
+  const [categoryCounts, setCategoryCounts] = useState({});
+  const savedPathsRef = useRef(new Set());
   const [accessCode, setAccessCode] = useState("");
   const [folderName, setFolderName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -178,7 +179,7 @@ export default function PhotoSelectionCreate() {
         return;
       }
       try {
-        const album = await getAlbum(resumeId);
+        const album = await getAlbumSummary(resumeId);
         if (ignore) return;
         if (album.status !== "draft") {
           router.replace(ROUTES.dashboardPhotoSelectionView(resumeId));
@@ -186,8 +187,7 @@ export default function PhotoSelectionCreate() {
         }
         setAlbumId(album.id);
         setAccessCode(album.accessCode || "");
-        setPhotoCount(album.photoCount || album.photos?.length || 0);
-        setPhotos(album.photos || []);
+        applySummary(album);
         const nextForm = formFromAlbum(album);
         setFolderName(album.originalFolderPath || "");
         setStep(requestedStep >= 1 && requestedStep <= 5 ? requestedStep : Math.min(5, Math.max(1, album.wizardStep || 1)));
@@ -206,6 +206,13 @@ export default function PhotoSelectionCreate() {
     })();
     return () => { ignore = true; };
   }, [ready, resumeId, router, user]);
+
+  function applySummary(album) {
+    const paths = album.savedPaths || [];
+    savedPathsRef.current = new Set(paths);
+    setCategoryCounts(album.categoryCounts || {});
+    setPhotoCount(album.photoCount || paths.length || 0);
+  }
 
   function change(name, value) {
     setForm((current) => ({ ...current, [name]: value }));
@@ -374,64 +381,105 @@ export default function PhotoSelectionCreate() {
       setError("Two photos in this folder share the same name and subfolder.");
       return false;
     }
+    const alreadySaved = savedPathsRef.current;
+    const remaining = accepted.filter((file) => !alreadySaved.has(file.selectionRelativePath));
+    if (!remaining.length) {
+      setError("");
+      return true;
+    }
     setError("");
-    const uploaded = [];
     const pending = [];
-    let saveChain = Promise.resolve();
-    const flushPending = (force) => {
-      saveChain = saveChain.then(async () => {
-        if (!force && pending.length < 40) return;
-        if (!pending.length) return;
-        const batch = pending.slice();
-        await saveSelectionPhotos(albumId, batch, false);
-        pending.splice(0, batch.length);
+    const uploadedKeys = [];
+    let saveError = null;
+    let uploadsFinished = false;
+    let epoch = 0;
+    const waiters = [];
+    const notifySave = () => {
+      epoch += 1;
+      waiters.splice(0).forEach((resolve) => resolve());
+    };
+    const waitForSave = () => {
+      const seen = epoch;
+      return new Promise((resolve) => {
+        if (epoch !== seen) resolve();
+        else waiters.push(resolve);
       });
-      return saveChain;
+    };
+    const saver = (async () => {
+      while (!saveError) {
+        if (pending.length >= 20 || (uploadsFinished && pending.length)) {
+          const batch = pending.splice(0, Math.min(20, pending.length));
+          try {
+            await saveSelectionPhotos(albumId, batch, false);
+            batch.forEach((item) => {
+              if (item.originalRelativePath) savedPathsRef.current.add(item.originalRelativePath);
+            });
+          } catch (error) {
+            pending.unshift(...batch);
+            saveError = error;
+            notifySave();
+            return;
+          }
+        } else if (uploadsFinished) {
+          return;
+        } else {
+          await waitForSave();
+        }
+      }
+    })();
+    const refreshSaved = async () => {
+      const album = await getAlbumSummary(albumId);
+      applySummary(album);
+      return album;
     };
     try {
-      setWork({ phase: "upload", current: 0, total: accepted.length, prepared: 0 });
+      setWork({ phase: "upload", current: 0, total: remaining.length, prepared: 0 });
       await prepareAndUploadSelection(
-        accepted,
+        remaining,
         async (file) => {
+          if (saveError) throw saveError;
           const saved = await uploadSelectionPhoto(albumId, file);
           saved.category = file.selectionCategory || "";
-          uploaded.push(saved);
+          uploadedKeys.push(saved.objectKey);
           pending.push(saved);
-          await flushPending(false);
+          notifySave();
+          if (saveError) throw saveError;
           return saved;
         },
         setWork
       );
-      setWork({ phase: "save", current: accepted.length, total: accepted.length });
-      await flushPending(true);
-      const album = await getAlbum(albumId);
-      setPhotoCount(album.photoCount || album.photos?.length || 0);
-      setPhotos(album.photos || []);
+      setWork({ phase: "save", current: remaining.length, total: remaining.length });
+      uploadsFinished = true;
+      notifySave();
+      await saver;
+      if (saveError) throw saveError;
+      await refreshSaved();
       setWork({ phase: "done", current: 1, total: 1 });
       await new Promise((resolve) => setTimeout(resolve, 400));
     } catch (uploadError) {
-      await saveChain.catch(() => {});
-      await removeSelectionUploads(
-        albumId,
-        pending.map((item) => item.objectKey).filter(Boolean)
-      );
-      setError(uploadError.message);
+      uploadsFinished = true;
+      notifySave();
+      await saver.catch(() => {});
+      let savedKeys = new Set();
+      try {
+        const album = await refreshSaved();
+        savedKeys = new Set(album.savedKeys || []);
+      } catch {
+        savedKeys = null;
+      }
+      if (savedKeys) {
+        await removeSelectionUploads(
+          albumId,
+          uploadedKeys.filter((key) => key && !savedKeys.has(key))
+        );
+      }
+      const savedNow = savedPathsRef.current.size;
+      setError(`${uploadError.message || saveError?.message || "Photo upload failed."} ${savedNow} photos are saved. Upload the same folder again to continue with the rest.`);
       return false;
     } finally {
       setWork(null);
     }
     return true;
-  }
-
-  async function rotateChosen(photo) {
-    if (!albumId || !photo?.id) return;
-    setError("");
-    try {
-      const saved = await rotatePhoto(albumId, photo.id);
-      setPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, rotation: saved.rotation } : item));
-    } catch (rotateError) {
-      setError(rotateError.message || "Could not rotate this photo.");
-    }
   }
 
   async function saveWatermark() {
@@ -515,7 +563,7 @@ export default function PhotoSelectionCreate() {
         {error ? <p className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
         <div className="overflow-hidden rounded-[28px] border border-stone-200 bg-white p-6 shadow-sm">
           {step === 1 ? <StepIntro icon={User} title="Couple & Client Details" step={1}>Fill client and couple contact details and click <strong>Done</strong>. {albumId ? "You can upload photos and set selection rules right after." : "Creating this selection uses one photo-selection credit."}</StepIntro> : null}
-          {step === 2 ? <StepIntro icon={UploadCloud} title="Upload Photographs & Folders" step={2} count={photos.length}>Upload photos or select entire ceremony folders. Subfolders are kept and filed under the active folder.</StepIntro> : null}
+          {step === 2 ? <StepIntro icon={UploadCloud} title="Upload Photographs & Folders" step={2} count={photoCount}>Upload photos or select entire ceremony folders. Subfolders are kept and filed under the active folder.</StepIntro> : null}
           {step === 3 ? <StepIntro icon={rulesPane === "watermark" ? Shield : Target} title={rulesPane === "watermark" ? "Watermark & Security Settings" : "Configure Photo Selection Mode"} step={3}>{rulesPane === "watermark" ? "Choose the profile text, logo, or both for this selection. It is drawn over the photos and is not burned into the files." : "Choose how your client selects photos."}</StepIntro> : null}
           {step === 4 ? <StepIntro icon={Shield} title="Share Client Photo Selection" step={4}>Send the private selection link, access code, and deadline to {form.clientName || "your client"}{form.folderName ? ` · ${form.folderName}` : ""}.</StepIntro> : null}
           {step === 5 ? <StepIntro icon={Eye} title="Review & Publish" step={5}>Check the selection, then publish. Publishing opens the selection for the client.</StepIntro> : null}
@@ -548,7 +596,7 @@ export default function PhotoSelectionCreate() {
               </div>
             </div>
           ) : null}
-          {step === 2 ? <OccasionUpload photos={photos} disabled={Boolean(work) || !albumId} work={work} onUpload={uploadChosen} onRotate={rotateChosen} onRememberFolder={(handle) => rememberSelectionFolder(albumId, handle)} /> : null}
+          {step === 2 ? <OccasionUpload photoCount={photoCount} categoryCounts={categoryCounts} disabled={Boolean(work) || !albumId} work={work} onUpload={uploadChosen} onRememberFolder={(handle) => rememberSelectionFolder(albumId, handle)} /> : null}
           {step === 3 ? (
             <div>
               <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-3">

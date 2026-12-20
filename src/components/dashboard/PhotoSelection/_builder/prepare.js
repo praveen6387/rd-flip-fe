@@ -26,6 +26,16 @@ function rejectWorkerJobs(worker, error) {
   }
 }
 
+function stopWorkers() {
+  if (!workers) return;
+  const current = workers;
+  workers = null;
+  current.forEach((worker) => {
+    rejectWorkerJobs(worker, new Error("Photo preparation failed."));
+    worker.terminate();
+  });
+}
+
 function getWorkers() {
   if (!canUseWorker()) return null;
   if (!workers) {
@@ -42,8 +52,7 @@ function getWorkers() {
         else job.resolve(event.data);
       };
       worker.onerror = () => {
-        rejectWorkerJobs(worker, new Error("Photo preparation failed."));
-        workers = null;
+        stopWorkers();
       };
       return worker;
     });
@@ -51,12 +60,18 @@ function getWorkers() {
   return workers;
 }
 
-async function optimizeOnMainThread(file) {
-  const { optimizeSelectionImage } = await import("./selectionOptimize");
-  return optimizeSelectionImage(file);
+let mainThreadChain = Promise.resolve();
+
+function optimizeOnMainThread(file) {
+  const run = mainThreadChain.then(async () => {
+    const { optimizeSelectionImage } = await import("./selectionOptimize");
+    return optimizeSelectionImage(file);
+  });
+  mainThreadChain = run.catch(() => {});
+  return run;
 }
 
-function optimizeInWorker(file) {
+function optimizeInWorker(file, attempt = 0) {
   const pool = getWorkers();
   if (!pool) return optimizeOnMainThread(file);
   const id = ++nextJob;
@@ -86,13 +101,19 @@ function optimizeInWorker(file) {
       clearTimeout(timer);
       reject(error);
     }
-  }).catch(() => optimizeOnMainThread(file));
+  }).catch((error) => {
+    const retryable = error?.message === "Photo preparation timed out." || error?.message === "Photo preparation failed.";
+    if (error?.message === "Photo preparation timed out.") stopWorkers();
+    if (retryable && attempt < 1 && canUseWorker()) return optimizeInWorker(file, attempt + 1);
+    if (retryable) return optimizeOnMainThread(file);
+    throw error;
+  });
 }
 
 export async function prepareSelectionPhoto(file) {
   const optimized = await optimizeInWorker(file);
   const prepared = new File([optimized.blob], file.name, {
-    type: optimized.blob.type || file.type,
+    type: optimized.blob.type || file.type || "image/jpeg",
     lastModified: file.lastModified,
   });
   prepared.selectionRelativePath =

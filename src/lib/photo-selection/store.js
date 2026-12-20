@@ -13,6 +13,7 @@ async function request(path, options = {}, publicRequest = false) {
 const root = "/api/photo-selection/";
 const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export async function getAlbum(id) { return (await request(`${root}${id}/`)).album; }
+export async function getAlbumSummary(id) { return (await request(`${root}${id}/?view=summary`)).album; }
 export async function publishAlbum(id) { return (await request(`${root}${id}/`, json({ action: "publish" }))).album; }
 export async function createDraft(values) { return (await request(root, json({ ...values, photos: [] }))).album; }
 export async function saveDraft(id, values) { return (await request(`${root}${id}/`, json({ action: "save", ...values }))).album; }
@@ -46,25 +47,75 @@ function fetchWithTimeout(url, options, timeoutMs) {
   return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
+function selectionContentType(file) {
+  const type = String(file?.type || "").toLowerCase();
+  if (type === "image/jpg" || type === "image/jpeg") return "image/jpeg";
+  if (type === "image/png" || type === "image/webp") return type;
+  if (/\.png$/i.test(file?.name || "")) return "image/png";
+  if (/\.webp$/i.test(file?.name || "")) return "image/webp";
+  return "image/jpeg";
+}
+
+const signWaiters = new Map();
+let signTimer = 0;
+
+function signSelectionFile(id, file) {
+  const originalRelativePath = file.selectionRelativePath || file.name;
+  return new Promise((resolve, reject) => {
+    const queue = signWaiters.get(id) || [];
+    queue.push({
+      resolve,
+      reject,
+      item: {
+        name: file.name,
+        originalRelativePath,
+        contentType: selectionContentType(file),
+        size: file.size,
+      },
+    });
+    signWaiters.set(id, queue);
+    if (queue.length >= 15) flushSigns(id);
+    else if (!signTimer) signTimer = setTimeout(() => {
+      signTimer = 0;
+      [...signWaiters.keys()].forEach(flushSigns);
+    }, 20);
+  });
+}
+
+async function flushSigns(id) {
+  const queue = signWaiters.get(id) || [];
+  if (!queue.length) return;
+  signWaiters.set(id, []);
+  const batch = queue.splice(0, 20);
+  if (queue.length) signWaiters.set(id, queue);
+  try {
+    const signed = await request(`/selection-upload/${id}/sign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files: batch.map((entry) => entry.item) }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const files = signed.files || [];
+    batch.forEach((entry, index) => {
+      if (files[index]?.uploadUrl) entry.resolve(files[index]);
+      else entry.reject(new Error("Could not prepare the photo upload."));
+    });
+  } catch (error) {
+    batch.forEach((entry) => entry.reject(error));
+  }
+  if ((signWaiters.get(id) || []).length) flushSigns(id);
+}
+
 async function uploadSelectionFile(id, file) {
   const originalRelativePath = file.selectionRelativePath || file.name;
+  const contentType = selectionContentType(file);
   let lastError = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const signed = await request(`/selection-upload/${id}/sign`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: file.name,
-          originalRelativePath,
-          contentType: file.type,
-          size: file.size,
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
+      const signed = await signSelectionFile(id, file);
       const put = await fetchWithTimeout(signed.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": signed.contentType || file.type },
+        headers: { "Content-Type": signed.contentType || contentType },
         body: file,
       }, 90000);
       if (!put.ok) throw new Error("Direct upload failed");
@@ -97,16 +148,36 @@ export async function uploadSelectionPhoto(id, file) {
 }
 
 export async function saveSelectionPhotos(id, photos, publish = false) {
-  await request(`${root}${id}/`, json({ photos, publish }));
+  let lastError = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      const saved = await request(`${root}${id}/`, { ...json({ photos, publish }), signal: AbortSignal.timeout(45000) });
+      if (Array.isArray(saved.savedKeys)) {
+        const savedKeys = new Set(saved.savedKeys);
+        if (photos.some((photo) => photo.objectKey && !savedKeys.has(photo.objectKey))) {
+          throw new Error("Some photos were not saved. Try again.");
+        }
+      }
+      return saved;
+    } catch (error) {
+      lastError = error?.name === "AbortError" || error?.name === "TimeoutError"
+        ? new Error("Saving photos timed out.")
+        : error;
+      if (error?.status && error.status < 500) throw lastError;
+    }
+  }
+  throw lastError || new Error("Could not save photos.");
 }
 
 export async function removeSelectionUploads(id, keys) {
-  if (!keys.length) return;
-  await request(`/selection-upload/${id}`, {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ keys }),
-  }).catch(() => {});
+  const unique = [...new Set(keys.filter(Boolean))];
+  for (let index = 0; index < unique.length; index += 50) {
+    await request(`/selection-upload/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keys: unique.slice(index, index + 50) }),
+    }).catch(() => {});
+  }
 }
 
 export async function createAlbum({ files, onProgress, ...values }) {

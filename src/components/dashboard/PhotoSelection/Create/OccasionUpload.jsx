@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, Eye, EyeOff, Folder, FolderTree, Heart, Image as ImageIcon, Loader2, Pencil, Plus, RotateCw, UploadCloud, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Folder, FolderTree, Image as ImageIcon, Loader2, Pencil, Plus, UploadCloud, X } from "lucide-react";
 import { sourceRelativePath } from "@/lib/photo-selection/folder";
 import { collectDirectoryFiles } from "@/lib/photo-selection/originals";
-import { rotationClass } from "../Gallery/rotation";
 import SelectionProgress from "../_builder/SelectionProgress";
 
 export const OCCASIONS = ["Pre-Wedding", "Engagement", "Tilak", "Haldi", "Mehndi", "Sangeet", "Wedding", "Reception", "Post-Wedding", "Anniversary", "Birthday", "Family & Guests", "Other Events"];
@@ -39,7 +38,7 @@ async function scanEntry(entry, path = "") {
   return nested.flat();
 }
 
-export default function OccasionUpload({ photos = [], disabled = false, onUpload, onRotate, onRememberFolder, work = null }) {
+export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, disabled = false, onUpload, onRememberFolder, work = null }) {
   const folderRef = useRef(null);
   const fileRef = useRef(null);
   const [active, setActive] = useState("Pre-Wedding");
@@ -52,19 +51,12 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
   const [dragOver, setDragOver] = useState(false);
   const [queue, setQueue] = useState([]);
   const [openQueue, setOpenQueue] = useState("");
-  const [galleryOpen, setGalleryOpen] = useState(true);
-  const [view, setView] = useState("all");
-  const saved = [...new Set(photos.map((photo) => photo.category).filter(Boolean))];
+  const saved = Object.keys(categoryCounts).filter((name) => categoryCounts[name] > 0);
   const categories = [...OCCASIONS.filter((name) => !hidden.includes(name)), ...custom, ...saved.filter((name) => !OCCASIONS.includes(name) && !custom.includes(name))];
-  const countOf = (name) => photos.filter((photo) => photo.category === name).length;
+  const countOf = (name) => categoryCounts[name] || 0;
   const uploadedCategories = categories.filter((name) => countOf(name) > 0);
-  const shown = view === "all" ? photos : photos.filter((photo) => photo.category === view);
-
-  useEffect(() => {
-    if (view !== "all" && !photos.some((photo) => photo.category === view)) {
-      setView("all");
-    }
-  }, [photos, view]);
+  const categorized = uploadedCategories.reduce((total, name) => total + countOf(name), 0);
+  const uncategorized = Math.max(0, photoCount - categorized);
   const queueStructure = queue.reduce((structure, file) => {
     const parts = String(file.selectionRelativePath || file.name).split("/").filter(Boolean);
     const main = file.selectionCategory || active;
@@ -135,8 +127,7 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
     const batch = queue;
     setQueue([]);
     const started = await onUpload(batch, active);
-    if (started === true) setView("all");
-    else setQueue(batch);
+    if (started !== true) setQueue(batch);
   }
 
   function send(fileList) {
@@ -285,61 +276,36 @@ export default function OccasionUpload({ photos = [], disabled = false, onUpload
         </div>
       ) : null}
       <div className="mt-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="font-sans text-lg font-bold text-stone-900">Photo Selection Manager ({shown.length})</h3>
-            <p className="text-xs text-stone-500">{view === "all" ? "All uploaded photos" : `Photos in ${view}`}</p>
-          </div>
-          <button type="button" onClick={() => setGalleryOpen((open) => !open)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50" aria-expanded={galleryOpen}>
-            {galleryOpen ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-            {galleryOpen ? "Hide" : "Show"}
-          </button>
+        <div className="min-w-0">
+          <h3 className="font-sans text-lg font-bold text-stone-900">Photo Selection Manager ({photoCount})</h3>
+          <p className="text-xs text-stone-500">Uploaded photo counts by folder</p>
         </div>
-        {galleryOpen ? (
-          <>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => setView("all")} className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold ${view === "all" ? "bg-emerald-600 text-white shadow-md" : "border border-stone-200 bg-white text-stone-700"}`}>
-                All
-                <span className={`rounded-full px-1.5 font-mono text-[10px] font-bold ${view === "all" ? "bg-emerald-700/80 text-white" : "bg-stone-100 text-stone-700"}`}>{photos.length}</span>
-              </button>
-              {uploadedCategories.map((name) => {
-                const count = countOf(name);
-                const selected = view === name;
-                return (
-                  <button key={name} type="button" onClick={() => setView(name)} className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold ${selected ? "bg-emerald-600 text-white shadow-md" : "border-2 border-emerald-400 bg-emerald-50 text-emerald-800"}`}>
-                    <Check className="size-3" />
-                    {name}
-                    <span className={`rounded-full px-1.5 font-mono text-[10px] font-bold ${selected ? "bg-emerald-700/80 text-white" : "bg-emerald-200 text-emerald-900"}`}>{count}</span>
-                  </button>
-                );
-              })}
+        {photoCount ? (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
+              <p className="text-[11px] font-semibold tracking-wide text-emerald-800 uppercase">All</p>
+              <p className="mt-1 font-mono text-lg font-bold text-emerald-900">{photoCount}</p>
             </div>
-            {shown.length ? (
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {shown.map((photo) => (
-                <figure key={photo.id} className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm">
-                  <div className="relative aspect-[4/3] bg-stone-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.imageUrl} alt={photo.name} className={`size-full object-cover ${rotationClass(photo.rotation)}`} />
-                    <button type="button" disabled={disabled} onClick={() => onRotate?.(photo)} className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full bg-stone-950/75 text-white disabled:opacity-40" aria-label={`Rotate ${photo.name}`}><RotateCw className="size-4" /></button>
-                    {photo.selected ? <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"><Heart className="size-3 fill-white" />Selected</span> : null}
-                  </div>
-                  <figcaption className="flex items-center justify-between gap-2 border-t border-stone-100 p-2 text-[11px]">
-                    <span className="truncate font-mono text-stone-700" title={photo.name}>{photo.name}</span>
-                    {photo.category || photo.subfolder ? <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">{[photo.category, photo.subfolder].filter(Boolean).join(" / ")}</span> : null}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-3 rounded-2xl border border-stone-200 bg-white px-6 py-10 text-center">
-              <ImageIcon className="mx-auto mb-2 size-10 text-stone-300" />
-              <p className="text-sm font-semibold text-stone-700">No photos in this view</p>
-              <p className="mt-0.5 text-xs text-stone-500">Upload photos above and they will appear here.</p>
-            </div>
-            )}
-          </>
-        ) : null}
+            {uploadedCategories.map((name) => (
+              <div key={name} className="rounded-xl border border-stone-200 bg-white px-3 py-3">
+                <p className="truncate text-[11px] font-semibold tracking-wide text-stone-600 uppercase" title={name}>{name}</p>
+                <p className="mt-1 font-mono text-lg font-bold text-stone-900">{countOf(name)}</p>
+              </div>
+            ))}
+            {uncategorized ? (
+              <div className="rounded-xl border border-stone-200 bg-white px-3 py-3">
+                <p className="text-[11px] font-semibold tracking-wide text-stone-600 uppercase">Other</p>
+                <p className="mt-1 font-mono text-lg font-bold text-stone-900">{uncategorized}</p>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-3 rounded-2xl border border-stone-200 bg-white px-6 py-10 text-center">
+            <ImageIcon className="mx-auto mb-2 size-10 text-stone-300" />
+            <p className="text-sm font-semibold text-stone-700">No photos uploaded yet</p>
+            <p className="mt-0.5 text-xs text-stone-500">Upload photos above and the folder counts will appear here.</p>
+          </div>
+        )}
       </div>
     </div>
   );

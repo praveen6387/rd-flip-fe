@@ -30,46 +30,43 @@ export async function POST(request, { params }) {
   try {
     if (!/^[a-zA-Z0-9-]+$/.test(albumId)) throw new Error("Invalid selection folder.");
     const body = await request.json().catch(() => null);
-    const name = String(body?.name || "");
-    const originalRelativePath = String(body?.originalRelativePath || name);
-    const contentType = String(body?.contentType || "");
-    const size = Number(body?.size) || 0;
-    const extension = TYPES[contentType];
-    if (!extension || size < 1 || size > 15 * 1024 * 1024) {
-      throw new Error("Each photo must be 15 MB or smaller.");
-    }
-    if (/[\\/]/.test(name) || name.length > 255 || name === "." || name === "..") {
-      throw new Error("Invalid original filename.");
-    }
-    if (
-      originalRelativePath.length > 2048 ||
-      originalRelativePath.includes("\\") ||
-      originalRelativePath.split("/").some((part) => !part || part === "." || part === "..") ||
-      originalRelativePath.split("/").at(-1) !== name
-    ) {
-      throw new Error("Invalid original relative path.");
-    }
-
     const secret = process.env.PHOTO_SELECTION_UPLOAD_SECRET;
     const config = getS3Config();
     if (!secret) throw new Error("Photo selection upload signing is not configured.");
     if (!config) throw new Error("Photo storage is not configured.");
 
-    const objectKey = `photo-selection/${albumId}/${crypto.randomUUID()}.${extension}`;
-    const uploadUrl = presignPutObject({
-      ...config,
-      key: objectKey,
-      contentType,
-      expiresIn: 600,
-    });
-    const uploadExpires = Math.floor(Date.now() / 1000) + 600;
-    const uploadProof = createHmac("sha256", secret)
-      .update(`${albumId}:${objectKey}:${name}:${originalRelativePath}:${uploadExpires}`)
-      .digest("hex");
-
-    return Response.json({
-      status: "success",
-      data: {
+    const signOne = (item) => {
+      const name = String(item?.name || "");
+      const originalRelativePath = String(item?.originalRelativePath || name);
+      const contentType = String(item?.contentType || "");
+      const size = Number(item?.size) || 0;
+      const extension = TYPES[contentType];
+      if (!extension || size < 1 || size > 15 * 1024 * 1024) {
+        throw new Error("Each photo must be 15 MB or smaller.");
+      }
+      if (/[\\/]/.test(name) || name.length > 255 || name === "." || name === "..") {
+        throw new Error("Invalid original filename.");
+      }
+      if (
+        originalRelativePath.length > 2048 ||
+        originalRelativePath.includes("\\") ||
+        originalRelativePath.split("/").some((part) => !part || part === "." || part === "..") ||
+        originalRelativePath.split("/").at(-1) !== name
+      ) {
+        throw new Error("Invalid original relative path.");
+      }
+      const objectKey = `photo-selection/${albumId}/${crypto.randomUUID()}.${extension}`;
+      const uploadUrl = presignPutObject({
+        ...config,
+        key: objectKey,
+        contentType,
+        expiresIn: 3600,
+      });
+      const uploadExpires = Math.floor(Date.now() / 1000) + 3600;
+      const uploadProof = createHmac("sha256", secret)
+        .update(`${albumId}:${objectKey}:${name}:${originalRelativePath}:${uploadExpires}`)
+        .digest("hex");
+      return {
         name,
         originalRelativePath,
         uploadProof,
@@ -78,8 +75,15 @@ export async function POST(request, { params }) {
         imageUrl: publicObjectUrl(config, objectKey),
         uploadUrl,
         contentType,
-      },
-    });
+      };
+    };
+
+    if (Array.isArray(body?.files)) {
+      if (!body.files.length || body.files.length > 20) throw new Error("Sign between 1 and 20 photos at a time.");
+      return Response.json({ status: "success", data: { files: body.files.map(signOne) } });
+    }
+
+    return Response.json({ status: "success", data: signOne(body) });
   } catch (error) {
     return Response.json(
       { status: "fail", message: error.message || "Could not prepare the photo upload." },

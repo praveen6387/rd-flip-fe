@@ -502,6 +502,8 @@ export default function ClientSelection({ token }) {
     return matchesFolder && matchesQuery && matchesStatus;
   });
   const selectedPhotos = photos.filter((photo) => photo.isSelected);
+  const [shownCount, setShownCount] = useState(60);
+  useEffect(() => { setShownCount(60); }, [category, query, status]);
 
   if (phase === "check") return <NexpicCanvas className="grid min-h-screen place-items-center font-sans text-stone-500">Opening selection…</NexpicCanvas>;
   if (phase === "code") {
@@ -548,7 +550,8 @@ export default function ClientSelection({ token }) {
       {error ? <p role="alert" className="mx-auto mt-4 max-w-[1800px] px-4 text-sm text-rose-600 sm:px-8">{error}</p> : null}
       <GalleryFilterBar categories={categories} category={category} onCategory={setCategory} status={status} onStatus={setStatus} selectedCount={album.selectedCount} totalCount={photos.length} starredCount={photos.filter((photo) => photo.rating > 0).length} coverCount={photos.filter((photo) => photo.coverType).length} query={query} onQuery={setQuery} />
       <main className="mx-auto max-w-[1800px] px-3 py-5 sm:px-6">
-        {visible.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">{visible.map((photo) => <GalleryPhotoCard key={photo.id} photo={photo} locked={locked} watermark={album.watermark} onToggle={choose} onOpen={rememberZoom} />)}</div> : <div className="py-20 text-center"><Camera className="mx-auto mb-3 size-12 text-stone-300" /><h2 className="font-sans text-xl font-bold text-stone-700">No photographs found</h2><p className="mt-1 text-xs text-stone-400">Try another filter or clear the search.</p></div>}
+        {visible.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">{visible.slice(0, shownCount).map((photo) => <GalleryPhotoCard key={photo.id} photo={photo} locked={locked} watermark={album.watermark} onToggle={choose} onOpen={rememberZoom} />)}</div> : <div className="py-20 text-center"><Camera className="mx-auto mb-3 size-12 text-stone-300" /><h2 className="font-sans text-xl font-bold text-stone-700">No photographs found</h2><p className="mt-1 text-xs text-stone-400">Try another filter or clear the search.</p></div>}
+        {visible.length > shownCount ? <button type="button" onClick={() => setShownCount((count) => count + 60)} className="mx-auto mt-5 block rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700">Show more photos ({visible.length - shownCount} left)</button> : null}
       </main>
       {photos.length && !openPhoto ? <GalleryFloatingBar project={project} rules={album.rules} selectedCount={album.selectedCount} totalCount={photos.length} saving={saving} locked={locked} onReview={() => setReviewOpen(true)} onConfirm={() => { if (!saving) setConfirmOpen(true); }} onSummary={() => setSummaryOpen(true)} /> : null}
       {openPhoto ? <GalleryLightbox photo={photos.find((item) => item.id === openPhoto.id) || openPhoto} photos={visible.length ? visible : photos} locked={locked} watermark={album.watermark} canDownload={album.clientDownloadEnabled !== false} onClose={closeZoom} onNavigate={rememberZoom} onToggle={choose} onUpdate={update} summary={<GalleryFloatingBar inline project={project} rules={album.rules} selectedCount={album.selectedCount} totalCount={photos.length} saving={saving} locked={locked} onReview={() => { dismissZoom(); setReviewOpen(true); }} onConfirm={() => { if (saving) return; dismissZoom(); setConfirmOpen(true); }} onSummary={() => { dismissZoom(); setSummaryOpen(true); }} />} /> : null}

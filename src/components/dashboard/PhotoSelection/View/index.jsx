@@ -77,10 +77,12 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
   const [folder, setFolder] = useState("All");
   const [nested, setNested] = useState("All");
   const [picked, setPicked] = useState(initialAlbum?.status === "selected" ? "selected" : "all");
+  const [shownCount, setShownCount] = useState(60);
   const [nextDeadline, setNextDeadline] = useState("");
   const filterTouched = useRef(false);
   const categories = useMemo(() => [...new Set((album?.photos || []).map((photo) => photo.category).filter(Boolean))], [album]);
   const subfolders = useMemo(() => [...new Set((album?.photos || []).filter((photo) => folder === "All" || photo.category === folder).map((photo) => photo.subfolder).filter(Boolean))], [album, folder]);
+  useEffect(() => { setShownCount(60); }, [folder, nested, picked]);
   useEffect(() => {
     setAlbum(initialAlbum);
     setError(initialError || "");
@@ -136,6 +138,7 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
   const canEditPhotos = album.status === "draft";
   const folderStatus = selectionStatus(album);
   const inView = album.photos.filter((photo) => (folder === "All" || photo.category === folder) && (nested === "All" || photo.subfolder === nested));
+  const shownPhotos = inView.filter((photo) => (picked === "selected" ? photo.selected : picked === "unselected" ? !photo.selected : true));
   const showCounts = { all: inView.length, selected: inView.filter((photo) => photo.selected).length, unselected: inView.filter((photo) => !photo.selected).length };
   const folderCounts = album.photos.reduce((counts, photo) => { if (photo.category) counts[photo.category] = (counts[photo.category] || 0) + 1; return counts; }, {});
   const subCounts = album.photos.reduce((counts, photo) => { if ((folder === "All" || photo.category === folder) && photo.subfolder) counts[photo.subfolder] = (counts[photo.subfolder] || 0) + 1; return counts; }, {});
@@ -228,13 +231,14 @@ export default function PhotoSelectionView({ albumId, initialAlbum = null, initi
       </div>
     </div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {album.photos.filter((photo) => (folder === "All" || photo.category === folder) && (nested === "All" || photo.subfolder === nested) && (picked === "selected" ? photo.selected : picked === "unselected" ? !photo.selected : true)).map(photo => <figure key={photo.id} className={`overflow-hidden rounded-2xl bg-stone-100 ${photo.selected ? "ring-4 ring-rose-500" : ""}`}>
+      {shownPhotos.slice(0, shownCount).map(photo => <figure key={photo.id} className={`overflow-hidden rounded-2xl bg-stone-100 ${photo.selected ? "ring-4 ring-rose-500" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.imageUrl} alt={photo.name} className={`aspect-square w-full object-cover ${rotationClass(photo.rotation)}`} />
+        <img src={photo.imageUrl} alt={photo.name} loading="lazy" className={`aspect-square w-full object-cover ${rotationClass(photo.rotation)}`} />
         <figcaption className="truncate p-2 text-xs">{photo.selected ? "✓ Selected · " : ""}{photo.rating ? `${photo.rating}★ · ` : ""}{photo.coverType ? `${photo.coverType} cover · ` : ""}{photo.notes ? `${photo.notes} · ` : ""}{photo.name}</figcaption>
         {canEditPhotos && <button disabled={busy} className="px-2 pb-2 text-xs text-rose-500" onClick={() => action(() => removePhoto(albumId, photo.id))}>Remove</button>}
       </figure>)}
     </div>
+    {shownPhotos.length > shownCount ? <button type="button" onClick={() => setShownCount((count) => count + 60)} className="mt-4 rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-stone-700">Show more photos ({shownPhotos.length - shownCount} left)</button> : null}
     {confirmDelete && typeof document !== "undefined" ? createPortal(
       <div className="fixed inset-0 z-50 grid place-items-center bg-[#fdf7f4]/70 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="delete-folder-title">
         <div className="w-full max-w-sm rounded-2xl border border-[#ead8c8] bg-white p-5 text-stone-900 shadow-xl">
