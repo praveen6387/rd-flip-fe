@@ -272,9 +272,9 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
             <p className="text-xs text-stone-500">Once upload finishes, continue to Selection Rules so you can share the link with the client.</p>
             <button type="button" disabled={disabled} onClick={startUpload} className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-amber-700/30 hover:bg-amber-600 disabled:opacity-50">{work ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}{work ? "Uploading…" : `Start Upload (${queue.length} ${queue.length === 1 ? "Photo" : "Photos"})`}</button>
           </div>
-          <SelectionProgress state={work} />
         </div>
       ) : null}
+      {work ? <div className="mt-4"><SelectionProgress state={work} /></div> : null}
       <div className="mt-4">
         <div className="min-w-0">
           <h3 className="font-sans text-lg font-bold text-stone-900">Photo Selection Manager ({photoCount})</h3>

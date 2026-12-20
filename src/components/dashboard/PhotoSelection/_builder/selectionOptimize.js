@@ -1,5 +1,5 @@
 const LONG_EDGE = 1920;
-const MAX_SOURCE_BYTES = 15 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 80 * 1024 * 1024;
 const MAX_BYTES = 400 * 1024;
 const EDGES = [1920, 1600, 1280, 1024, 800];
 const QUALITIES = [0.8, 0.68, 0.55, 0.42, 0.32];
@@ -33,7 +33,7 @@ function paint(bitmap, width, height) {
 
 export async function optimizeSelectionImage(file) {
   if (file.size > MAX_SOURCE_BYTES) {
-    throw new Error("Each photo must be 15 MB or smaller.");
+    throw new Error("Each photo must be 80 MB or smaller.");
   }
   const bitmap = await createImageBitmap(file);
   const sourceW = bitmap.width;
