@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Calendar, Camera, CheckCircle2, Heart, IndianRupee, KeyRound, Loader2, Lock, MessageSquare, Sparkles, User, Users, X } from "lucide-react";
-import { confirmPublicSelection, getPublicAlbum, requestSelectionReopen, syncPublicSelection, togglePublicPhoto, updatePublicPhoto } from "@/lib/photo-selection/store";
+import { confirmPublicSelection, getPublicAlbum, getPublicSelectionPreview, requestSelectionReopen, syncPublicSelection, togglePublicPhoto, updatePublicPhoto } from "@/lib/photo-selection/store";
 import { grantedSelection, grantSelection } from "@/lib/photo-selection/grant";
 import { clientSelectBlock, selectionQuote, selectionRuleText } from "@/lib/photo-selection/rules";
 import GalleryPhotoCard from "../Gallery/PhotoCard";
@@ -10,6 +10,7 @@ import GalleryFloatingBar from "../Gallery/FloatingBar";
 import GalleryLightbox from "../Gallery/Lightbox";
 import NexpicCanvas from "../_builder/NexpicCanvas";
 import GoogleTranslate from "@/components/GoogleTranslate";
+import ViewerSocialLinks from "@/components/flipbook-view/_builder/ViewerSocialLinks";
 
 function projectFrom(album) {
   const rules = album?.rules || {};
@@ -198,6 +199,7 @@ function DeadlineClosed({ album, access, token, onUpdated }) {
 export default function ClientSelection({ token }) {
   const [phase, setPhase] = useState("check");
   const [album, setAlbum] = useState(null);
+  const [studioName, setStudioName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -263,6 +265,10 @@ export default function ClientSelection({ token }) {
           return;
         } catch { /* ask for the code again */ }
       }
+      try {
+        const preview = await getPublicSelectionPreview(token);
+        if (active) setStudioName(String(preview?.studioName || "").trim());
+      } catch { /* keep the unlock form even if the studio name cannot load */ }
       if (active) setPhase("code");
     })();
     return () => { active = false; };
@@ -514,6 +520,7 @@ export default function ClientSelection({ token }) {
         </div>
         <form onSubmit={unlock} className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-2xl">
           <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700"><KeyRound className="size-7" /></div>
+          {studioName ? <p className="mb-1 text-sm font-semibold tracking-wide text-amber-800">{studioName}</p> : null}
           <h1 className="font-sans text-2xl font-bold text-stone-900">Private photo selection</h1>
           <p className="mt-1 mb-6 text-xs text-stone-500">Enter the six-digit code from your studio.</p>
           <input id="selection-code" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="Enter access code" className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-center font-mono text-lg tracking-[0.4em] text-stone-900 outline-none focus:ring-2 focus:ring-amber-500" />
@@ -539,12 +546,32 @@ export default function ClientSelection({ token }) {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800"><span className="size-2 animate-ping rounded-full bg-emerald-400" /><Users className="size-3.5" />Live family sync</span>
           </div>
         </div>
-        <div className="mx-auto max-w-[1800px] px-4 py-6 sm:px-8">
-          <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">Couple</p>
-          <h1 className="font-sans text-3xl font-bold sm:text-4xl">{album.folderName}</h1>
-          {album.studio?.studioName ? <p className="mt-2 text-sm text-stone-600"><span className="text-xs font-semibold tracking-[0.16em] text-stone-400 uppercase">Studio</span> <span className="font-medium text-stone-700">{album.studio.studioName}</span></p> : null}
-          {album.welcomeMessage ? <p className="mt-2 max-w-2xl text-sm text-stone-600">{album.welcomeMessage}</p> : null}
-          <p className="mt-2 max-w-2xl text-sm text-stone-600">{locked ? `Confirmed${album.rules?.confirmedByName ? ` by ${album.rules.confirmedByName}` : ""}. Ask the studio to reopen the selection if something must change.` : selectionRuleText(album.rules)}</p>
+        <div className="mx-auto flex max-w-[1800px] flex-col gap-5 px-4 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-8">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">Couple</p>
+            <h1 className="font-sans text-3xl font-bold sm:text-4xl">{album.folderName}</h1>
+            {album.welcomeMessage ? <p className="mt-2 max-w-2xl text-sm text-stone-600">{album.welcomeMessage}</p> : null}
+            <p className="mt-2 max-w-2xl text-sm text-stone-600">{locked ? `Confirmed${album.rules?.confirmedByName ? ` by ${album.rules.confirmedByName}` : ""}. Ask the studio to reopen the selection if something must change.` : selectionRuleText(album.rules)}</p>
+          </div>
+          {album.studio?.studioName || album.studio?.phone || album.studio?.instagramUrl || album.studio?.facebookUrl ? (
+            <div className="flex shrink-0 flex-col items-end gap-2 text-right">
+              {album.studio?.studioName ? (
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.16em] text-stone-400 uppercase">Studio</p>
+                  <p className="mt-0.5 font-sans text-lg font-bold text-stone-800">{album.studio.studioName}</p>
+                </div>
+              ) : null}
+              <ViewerSocialLinks
+                inline
+                tone="light"
+                flipbook={{
+                  whatsapp_number: album.studio?.phone,
+                  instagram_url: album.studio?.instagramUrl || album.studio?.instagram_url,
+                  facebook_url: album.studio?.facebookUrl || album.studio?.facebook_url,
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       </header>
       {error ? <p role="alert" className="mx-auto mt-4 max-w-[1800px] px-4 text-sm text-rose-600 sm:px-8">{error}</p> : null}

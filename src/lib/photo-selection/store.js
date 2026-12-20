@@ -277,6 +277,9 @@ function withSelectionAccess(options, access = {}) {
 export async function getPublicAlbum(token, access = {}) {
   return (await request(`${root}public/${token}/`, withSelectionAccess({ cache: "no-store" }, access), true)).album;
 }
+export async function getPublicSelectionPreview(token) {
+  return request(`${root}public/${token}/preview/`, { cache: "no-store" }, true);
+}
 export async function togglePublicPhoto(token, photoId, selected, access = {}) {
   return request(`${root}public/${token}/photos/${photoId}/`, withSelectionAccess(json({ selected }), access), true);
 }

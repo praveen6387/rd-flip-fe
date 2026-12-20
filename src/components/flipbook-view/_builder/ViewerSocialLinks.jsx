@@ -53,6 +53,7 @@ const LINKS = [
     label: "WhatsApp",
     Icon: WhatsAppIcon,
     className: "hover:border-emerald-300/50 hover:text-emerald-200",
+    lightClassName: "hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700",
   },
   {
     key: "instagram_url",
@@ -60,6 +61,7 @@ const LINKS = [
     label: "Instagram",
     Icon: InstagramIcon,
     className: "hover:border-fuchsia-300/50 hover:text-fuchsia-200",
+    lightClassName: "hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:text-fuchsia-700",
   },
   {
     key: "facebook_url",
@@ -67,10 +69,11 @@ const LINKS = [
     label: "Facebook",
     Icon: FacebookIcon,
     className: "hover:border-sky-300/50 hover:text-sky-200",
+    lightClassName: "hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700",
   },
 ];
 
-export default function ViewerSocialLinks({ flipbook, inline = false }) {
+export default function ViewerSocialLinks({ flipbook, inline = false, tone = "dark" }) {
   const items = LINKS.map((item) => {
     const href = normalizeHref(item.platform, flipbook?.[item.key]);
     return href ? { ...item, href } : null;
@@ -86,7 +89,7 @@ export default function ViewerSocialLinks({ flipbook, inline = false }) {
           : "mt-1.5 flex flex-wrap items-center gap-1.5"
       }
     >
-      {items.map(({ key, href, label, Icon, className }) => (
+      {items.map(({ key, href, label, Icon, className, lightClassName }) => (
         <a
           key={key}
           href={href}
@@ -94,7 +97,9 @@ export default function ViewerSocialLinks({ flipbook, inline = false }) {
           rel="noopener noreferrer"
           aria-label={label}
           title={label}
-          className={`grid size-7 place-items-center rounded-full border border-amber-200/25 bg-black/30 text-amber-100/75 transition sm:size-8 ${className}`}
+          className={tone === "light"
+            ? `grid size-8 place-items-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-sm transition ${lightClassName}`
+            : `grid size-7 place-items-center rounded-full border border-amber-200/25 bg-black/30 text-amber-100/75 transition sm:size-8 ${className}`}
         >
           <Icon className="size-3.5 sm:size-4" />
         </a>
