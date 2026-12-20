@@ -590,7 +590,7 @@ export default function PhotoSelectionCreate() {
           {step === 4 ? <StepIntro icon={Shield} title="Share Client Photo Selection" step={4}>Send the private selection link, access code, and deadline to {form.clientName || "your client"}{form.folderName ? ` · ${form.folderName}` : ""}.</StepIntro> : null}
           {step === 5 ? <StepIntro icon={Eye} title="Review & Publish" step={5}>Check the selection, then publish. Publishing opens the selection for the client.</StepIntro> : null}
           {step === 1 ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 sm:grid-cols-2 sm:px-10 lg:px-14">
                 <IconField icon={<Heart className="size-3.5 fill-rose-500/30 text-rose-500" />} label="Couple Name" required value={form.folderName} onChange={(value) => change("folderName", value)} placeholder="e.g. Rahul & Priya (Bride & Groom)" />
                 <IconField icon={<User className="size-3.5 text-amber-600" />} label="Client / Booked By" required value={form.clientName} onChange={(value) => change("clientName", value)} placeholder="e.g. Rahul Sharma or Sharma Family" />
                 <div>
@@ -698,7 +698,7 @@ export default function PhotoSelectionCreate() {
               </div>
             </div>
           ) : null}
-          <div className="mt-6 flex items-center justify-between gap-3 border-t border-stone-200 pt-4">
+          <div className={`mt-6 flex items-center justify-between gap-3 border-t border-stone-200 pt-4 ${step === 1 ? "mx-4 sm:mx-10 lg:mx-14" : ""}`}>
             {step === 1 ? <Button variant="secondary" asChild><Link href={ROUTES.dashboardPhotoSelection}><ChevronLeft className="size-4" />Back</Link></Button> : step === 3 && rulesPane === "watermark" ? <button type="button" disabled={saving} onClick={() => setRulesPane("rules")} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700">Back (Selection Rules)</button> : step === 3 ? <button type="button" disabled={saving} onClick={() => setStep(2)} className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-sm font-semibold text-stone-700">Cancel</button> : <Button variant="secondary" disabled={saving || Boolean(work)} onClick={() => setStep((value) => value - 1)}><ChevronLeft className="size-4" />Back</Button>}
             <div className="flex gap-2">
               {step === 1 ? <button type="button" disabled={saving} onClick={() => go("done")} className={forwardButtonClass}>{saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}{saving ? "Saving…" : "Done"}</button> : null}
