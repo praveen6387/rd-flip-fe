@@ -28,6 +28,11 @@ export default function DateField({ value = "", onChange, min = "", placeholder 
   const [open, setOpen] = useState(false);
   const selected = parseDate(value);
   const minDate = parseDate(min);
+  const today = new Date();
+  const startMonth = minDate
+    ? new Date(minDate.getFullYear(), minDate.getMonth(), 1)
+    : new Date(Math.min(selected?.getFullYear() || today.getFullYear(), today.getFullYear()) - 40, 0, 1);
+  const endMonth = new Date(Math.max(selected?.getFullYear() || today.getFullYear(), today.getFullYear()) + 15, 11, 1);
 
   function clearDate(event) {
     event.preventDefault();
@@ -48,6 +53,10 @@ export default function DateField({ value = "", onChange, min = "", placeholder 
         <PopoverContent align="start" className="w-auto gap-0 p-2">
           <Calendar
             mode="single"
+            captionLayout="dropdown"
+            reverseYears
+            startMonth={startMonth}
+            endMonth={endMonth}
             selected={selected}
             defaultMonth={selected || minDate}
             disabled={minDate ? { before: minDate } : undefined}
