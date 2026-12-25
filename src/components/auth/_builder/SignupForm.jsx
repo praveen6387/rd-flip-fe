@@ -58,7 +58,7 @@ export default function SignupForm({ onSwitch, onSuccess }) {
       await signup(payload);
       toast.success("Signup successful");
       onSuccess?.();
-      router.push(ROUTES.dashboard);
+      router.push(ROUTES.dashboardProfile);
     } catch (error) {
       toast.error(error.message || "Signup failed");
     } finally {

@@ -2,6 +2,7 @@ import {
   BookOpen,
   FileText,
   Images,
+  LayoutDashboard,
   PlusCircle,
   Mail,
   Receipt,
@@ -14,8 +15,13 @@ import { ROUTES } from "@/lib/routes";
 /** Add future dashboard tabs here — used by desktop + mobile sidenav. */
 export const DASHBOARD_NAV_ITEMS = [
   {
-    label: "Profile",
+    label: "Dashboard",
     href: ROUTES.dashboard,
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Profile",
+    href: ROUTES.dashboardProfile,
     icon: UserRound,
   },
   {

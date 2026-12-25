@@ -1,6 +1,7 @@
 export const ROUTES = {
   home: "/",
   dashboard: "/dashboard",
+  dashboardProfile: "/dashboard/profile",
   dashboardFlipbook: "/dashboard/flipbook",
   dashboardCreateFlipbook: "/dashboard/create-flipbook",
   dashboardPlans: "/dashboard/plans",

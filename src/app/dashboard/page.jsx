@@ -1,9 +1,9 @@
-import { Profile } from "@/components/dashboard";
+import { Overview } from "@/components/dashboard";
 
 export const metadata = {
-  title: "Profile | Nexpic",
+  title: "Dashboard | Nexpic",
 };
 
 export default function DashboardPage() {
-  return <Profile />;
+  return <Overview />;
 }
