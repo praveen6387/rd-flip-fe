@@ -110,7 +110,7 @@ export default function Content({ plans = [], isDark = false }) {
                     className={cn(
                       "rounded-full px-4 py-2 text-sm font-semibold transition",
                       selected
-                        ? "bg-linear-to-r from-[#7a2158] via-[#b4336a] to-[#e24b6a] text-white shadow-sm"
+                        ? "theme-cta text-white shadow-sm"
                         : isDark
                           ? "text-slate-200 hover:bg-white/10"
                           : "text-[#3f4454] hover:bg-[#f6efe3]"

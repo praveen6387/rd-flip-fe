@@ -175,7 +175,7 @@ export default function PlanCard({
           disabled={actionDisabled}
           className={cn(
             "mt-6 inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-xl px-4 text-sm font-semibold text-white shadow-[0_10px_20px_-12px_rgba(157,47,98,0.8)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-70",
-            "bg-linear-to-r from-[#7a2158] via-[#b4336a] to-[#e24b6a]"
+            "theme-cta"
           )}
         >
           {actionBusy ? "Starting…" : `${actionLabel} →`}

@@ -131,6 +131,15 @@
   }
 }
 
+.theme-cta {
+  background-image: linear-gradient(90deg, #7a2158, #b4336a, #e24b6a);
+  color: #ffffff;
+}
+
+.theme-cta:hover {
+  filter: brightness(1.06);
+}
+
 .auth-field-input,
 .auth-field-input:-webkit-autofill,
 .auth-field-input:-webkit-autofill:hover,

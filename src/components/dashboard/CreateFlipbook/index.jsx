@@ -121,7 +121,7 @@ function NoCreditsState({ isDark, expireLabel, reason }) {
         <Link
           href={ROUTES.dashboardPlans}
           prefetch={false}
-          className="mt-6 inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-linear-to-r from-sky-500 to-rose-500 px-5 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
+          className="theme-cta mt-6 inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full px-5 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
         >
           View Plans
         </Link>
