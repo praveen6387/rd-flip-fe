@@ -95,10 +95,13 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
   function updateChipScroll() {
     const row = chipRowRef.current;
     if (!row) return;
-    setChipScroll({
+    const next = {
       left: row.scrollLeft > 4,
       right: row.scrollLeft + row.clientWidth < row.scrollWidth - 4,
-    });
+    };
+    setChipScroll((current) =>
+      current.left === next.left && current.right === next.right ? current : next
+    );
   }
   useEffect(() => {
     activeChipRef.current?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
@@ -254,9 +257,9 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
           <span className="flex items-center gap-1.5 text-sm font-bold text-stone-800"><Folder className="size-3.5 text-amber-500" />Select Function:</span>
           <span className="text-sm text-stone-500">Active: <strong className={countOf(active) ? "text-emerald-600" : "text-amber-600"}>{active}</strong></span>
         </div>
-        {chipScroll.left || chipScroll.right ? <p className="text-xs text-stone-500">Scroll sideways to see more folders</p> : null}
+        <p className={`text-xs text-stone-500 ${chipScroll.left || chipScroll.right ? "" : "invisible"}`}>Scroll sideways to see more folders</p>
         <div className="flex items-center gap-1.5">
-          {chipScroll.left ? <button type="button" onClick={() => scrollChips(-1)} className="grid size-8 shrink-0 place-items-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-sm" aria-label="Show previous folders"><ChevronLeft className="size-4" /></button> : null}
+          <button type="button" disabled={!chipScroll.left} onClick={() => scrollChips(-1)} className="grid size-8 shrink-0 place-items-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-sm disabled:opacity-30" aria-label="Show previous folders"><ChevronLeft className="size-4" /></button>
           <div className="relative min-w-0 flex-1">
             {chipScroll.left ? <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-stone-50 to-transparent" /> : null}
             <div ref={chipRowRef} onScroll={updateChipScroll} className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-2 [scrollbar-color:#d6d3d1_transparent] [scrollbar-width:thin]">
@@ -287,7 +290,7 @@ export default function OccasionUpload({ photoCount = 0, categoryCounts = {}, di
             </div>
             {chipScroll.right ? <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-stone-50 to-transparent" /> : null}
           </div>
-          {chipScroll.right ? <button type="button" onClick={() => scrollChips(1)} className="grid size-8 shrink-0 place-items-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-sm" aria-label="Show more folders"><ChevronRight className="size-4" /></button> : null}
+          <button type="button" disabled={!chipScroll.right} onClick={() => scrollChips(1)} className="grid size-8 shrink-0 place-items-center rounded-full border border-stone-200 bg-white text-stone-600 shadow-sm disabled:opacity-30" aria-label="Show more folders"><ChevronRight className="size-4" /></button>
           {adding ? (
             <div className="inline-flex shrink-0 items-center gap-1 rounded-xl border-2 border-amber-500 bg-white p-1">
               <input autoFocus value={draftName} placeholder="Folder name..." onChange={(event) => setDraftName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") addCategory(); if (event.key === "Escape") setAdding(false); }} className="w-28 bg-transparent px-2 py-0.5 text-sm outline-none" />
