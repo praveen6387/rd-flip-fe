@@ -1,19 +1,20 @@
 import Link from "next/link";
-import { Camera } from "lucide-react";
 import { sectionHref } from "../../TopHeader/_builder/links";
 
 export default function Brand({ pathname }) {
   return (
     <Link
       href={sectionHref(pathname, "#home")}
-      className="inline-flex items-center gap-3"
+      className="inline-flex items-center"
+      aria-label="Nexpic"
     >
-      <span className="grid size-11 place-items-center rounded-xl bg-linear-to-br from-violet-500 to-fuchsia-500 text-white shadow-lg shadow-violet-500/25">
-        <Camera className="size-5" strokeWidth={2.25} />
-      </span>
-      <span className="text-lg font-semibold tracking-tight text-white">
-        Nexpic
-      </span>
+      {/* Native img keeps the logo path simple in the footer. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo/nex-pic-logo.png"
+        alt="Nexpic"
+        className="h-10 w-auto rounded-md bg-white px-1.5 py-0.5 object-contain"
+      />
     </Link>
   );
 }

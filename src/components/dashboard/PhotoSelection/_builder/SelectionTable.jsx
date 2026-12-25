@@ -68,6 +68,7 @@ export default function SelectionTable({ albums, onChanged }) {
 function SelectionRow({ album, onChanged }) {
   const { user } = useAuth();
   const [showCode, setShowCode] = useState(false);
+  const [showPhone, setShowPhone] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -137,7 +138,12 @@ function SelectionRow({ album, onChanged }) {
         </td>
         <td className="border-t border-[#f0e2d6] px-3 py-2.5">
           <p className="font-medium text-stone-800">{album.clientName || "Not set"}</p>
-          {phone ? <p className="text-xs text-stone-500">{phone}</p> : null}
+          {phone ? (
+            <span className="mt-0.5 inline-flex items-center gap-1 whitespace-nowrap">
+              <span className={`text-xs whitespace-nowrap text-stone-500 ${showPhone ? "" : "tracking-[0.12em]"}`}>{showPhone ? phone : "+91 ••••• •••••"}</span>
+              <button type="button" onClick={() => setShowPhone((current) => !current)} aria-label={showPhone ? "Hide mobile number" : "Show mobile number"} className="grid size-5 place-items-center rounded text-stone-400 hover:bg-stone-100 hover:text-stone-700">{showPhone ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}</button>
+            </span>
+          ) : null}
         </td>
         <td className="border-t border-[#f0e2d6] px-3 py-2.5">
           <span className="inline-flex items-center gap-1.5 font-medium text-stone-800"><span className={`size-1.5 rounded-full ${statusDot}`} />{status.label}</span>

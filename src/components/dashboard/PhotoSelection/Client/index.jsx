@@ -182,13 +182,16 @@ function DeadlineClosed({ album, access, token, onUpdated }) {
 
   return (
     <NexpicCanvas className="grid min-h-screen place-items-center px-4 text-stone-900">
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xl">
-        <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">Couple</p>
-        <h1 className="mt-1 font-sans text-3xl font-bold">{album.folderName}</h1>
+      <div className="w-full max-w-md rounded-[1.75rem] border border-[#ead8c8] bg-white/90 p-8 text-center shadow-[0_24px_60px_-28px_rgba(120,72,48,0.45)]">
+        {/* Native img keeps the public logo path simple on this client page. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo/nex-pic-logo.jpeg" alt="Nexpic" className="mx-auto h-9 w-auto object-contain mix-blend-multiply" />
+        <p className="mt-5 text-[11px] font-semibold tracking-[0.28em] text-[#b4336a] uppercase">Couple</p>
+        <h1 className="mt-1 font-heading text-3xl font-semibold text-[#3c2922]">{album.folderName}</h1>
         {album.studio?.studioName ? <p className="mt-2 text-sm text-stone-500">{album.studio.studioName}</p> : null}
         <div className="mx-auto mt-5 grid size-14 place-items-center rounded-2xl bg-rose-50 text-rose-600"><Calendar className="size-7" /></div>
-        <h2 className="mt-3 font-sans text-xl font-bold">Selection deadline has passed</h2>
-        <p className="mt-2 text-sm text-stone-600">The deadline{deadline ? ` of ${deadline}` : ""} is over, so photos cannot be selected. Ask the studio to reopen this selection.</p>
+        <h2 className="mt-3 font-heading text-2xl font-semibold">Selection deadline has passed</h2>
+        <p className="mt-2 text-sm leading-6 text-stone-600">The deadline{deadline ? ` of ${deadline}` : ""} is over, so photos cannot be selected. Ask the studio to reopen this selection.</p>
         {album.reopenRequested ? <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-3 text-sm font-medium text-emerald-800">Your request has been sent. The studio can extend the deadline, then you can open the photos again.</p> : <button type="button" disabled={busy} onClick={requestReopen} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : null}Request to reopen</button>}
         {error ? <p role="alert" className="mt-3 text-sm text-rose-600">{error}</p> : null}
       </div>
@@ -518,14 +521,17 @@ export default function ClientSelection({ token }) {
         <div className="absolute top-4 right-4 z-10">
           <GoogleTranslate appearance="dark" />
         </div>
-        <form onSubmit={unlock} className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-2xl">
-          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700"><KeyRound className="size-7" /></div>
-          {studioName ? <p className="mb-1 text-sm font-semibold tracking-wide text-amber-800">{studioName}</p> : null}
-          <h1 className="font-sans text-2xl font-bold text-stone-900">Private photo selection</h1>
-          <p className="mt-1 mb-6 text-xs text-stone-500">Enter the six-digit code from your studio.</p>
-          <input id="selection-code" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="Enter access code" className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-center font-mono text-lg tracking-[0.4em] text-stone-900 outline-none focus:ring-2 focus:ring-amber-500" />
+        <form onSubmit={unlock} className="w-full max-w-md rounded-[1.75rem] border border-white/15 bg-[#fffaf6] p-8 text-center shadow-[0_30px_80px_-28px_rgba(0,0,0,0.55)]">
+          {/* Native img keeps the public logo path simple on this client page. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo/nex-pic-logo.jpeg" alt="Nexpic" className="mx-auto h-10 w-auto object-contain mix-blend-multiply" />
+          <div className="mx-auto mt-5 mb-4 grid size-14 place-items-center rounded-2xl border border-[#ead8c8] bg-[#fff4ea] text-[#8f6834]"><KeyRound className="size-7" /></div>
+          {studioName ? <p className="mb-1 text-sm font-semibold tracking-wide text-[#8f6834]">{studioName}</p> : null}
+          <h1 className="font-heading text-3xl font-semibold text-[#3c2922]">Private photo selection</h1>
+          <p className="mt-1 mb-6 text-sm text-stone-500">Enter the six-digit code from your studio.</p>
+          <input id="selection-code" inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 6))} placeholder="Enter access code" className="w-full rounded-2xl border border-[#ead8c8] bg-white px-4 py-3 text-center font-mono text-lg tracking-[0.4em] text-stone-900 outline-none focus:ring-2 focus:ring-[#c5a059]" />
           {error ? <p role="alert" className="mt-3 text-sm text-rose-600">{error}</p> : null}
-          <button type="submit" disabled={busy || code.length !== 6} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-700 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}Unlock selection</button>
+          <button type="submit" disabled={busy || code.length !== 6} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-700 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}Unlock selection</button>
         </form>
       </main>
     );
@@ -538,27 +544,34 @@ export default function ClientSelection({ token }) {
   const locked = album.status === "selected";
   return (
     <NexpicCanvas className="min-h-screen pb-44 text-stone-900 sm:pb-28">
-      <header className="border-b border-stone-200 bg-gradient-to-b from-stone-100/80 to-transparent">
-        <div className="flex items-center justify-between border-b border-stone-200/70 bg-white/70 px-4 py-2.5 text-xs sm:px-8">
-          <span className="font-sans text-sm font-bold tracking-wide">Nexpic · Client selection</span>
+      <header className="relative overflow-hidden border-b border-[#ead8c8]/80">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_8%_0%,rgba(251,207,232,0.55),transparent_42%),radial-gradient(circle_at_92%_8%,rgba(253,230,138,0.38),transparent_40%)]" />
+        <div className="relative mx-auto flex max-w-[1800px] items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            {/* Native img keeps the public logo path simple on this client page. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo/nex-pic-logo.jpeg" alt="Nexpic" className="h-8 w-auto object-contain mix-blend-multiply sm:h-9" />
+            <span className="hidden h-6 w-px bg-[#ead8c8] sm:block" />
+            <span className="hidden text-[11px] font-semibold tracking-[0.22em] text-[#9a7040] uppercase sm:inline">Client selection</span>
+          </div>
           <div className="flex items-center gap-2">
             <GoogleTranslate />
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800"><span className="size-2 animate-ping rounded-full bg-emerald-400" /><Users className="size-3.5" />Live family sync</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 shadow-sm"><span className="size-2 animate-ping rounded-full bg-emerald-400" /><Users className="size-3.5" /><span className="hidden sm:inline">Live family sync</span><span className="sm:hidden">Live</span></span>
           </div>
         </div>
-        <div className="mx-auto flex max-w-[1800px] flex-col gap-5 px-4 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-8">
+        <div className="relative mx-auto grid max-w-[1800px] gap-5 px-4 pt-2 pb-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-[0.2em] text-amber-700 uppercase">Couple</p>
-            <h1 className="font-sans text-3xl font-bold sm:text-4xl">{album.folderName}</h1>
-            {album.welcomeMessage ? <p className="mt-2 max-w-2xl text-sm text-stone-600">{album.welcomeMessage}</p> : null}
-            <p className="mt-2 max-w-2xl text-sm text-stone-600">{locked ? `Confirmed${album.rules?.confirmedByName ? ` by ${album.rules.confirmedByName}` : ""}. Ask the studio to reopen the selection if something must change.` : selectionRuleText(album.rules)}</p>
+            <p className="text-[11px] font-semibold tracking-[0.28em] text-[#b4336a] uppercase">Couple</p>
+            <h1 className="mt-1 font-heading text-4xl leading-tight font-semibold text-[#3c2922] sm:text-5xl">{album.folderName}</h1>
+            {album.welcomeMessage ? <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-600">{album.welcomeMessage}</p> : null}
+            <p className="mt-3 inline-flex max-w-2xl rounded-2xl border border-[#ead8c8] bg-white/75 px-3.5 py-2 text-sm leading-6 text-stone-700 shadow-sm">{locked ? `Confirmed${album.rules?.confirmedByName ? ` by ${album.rules.confirmedByName}` : ""}. Ask the studio to reopen the selection if something must change.` : selectionRuleText(album.rules)}</p>
           </div>
           {album.studio?.studioName || album.studio?.phone || album.studio?.instagramUrl || album.studio?.facebookUrl ? (
-            <div className="flex shrink-0 flex-col items-end gap-2 text-right">
+            <div className="flex w-full shrink-0 flex-col gap-2 lg:items-end lg:text-right">
               {album.studio?.studioName ? (
                 <div>
-                  <p className="text-xs font-semibold tracking-[0.16em] text-stone-400 uppercase">Studio</p>
-                  <p className="mt-0.5 font-sans text-lg font-bold text-stone-800">{album.studio.studioName}</p>
+                  <p className="text-[11px] font-semibold tracking-[0.2em] text-[#b08968] uppercase">Studio</p>
+                  <p className="mt-0.5 font-heading text-xl font-semibold text-[#3c2922]">{album.studio.studioName}</p>
                 </div>
               ) : null}
               <ViewerSocialLinks

@@ -3,32 +3,17 @@ import { cn } from "@/lib/cn";
 export default function BrandMark({ className, light = false, compact = false }) {
   return (
     <span className={cn("flex items-center", className)}>
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-linear-to-br from-[#6d3d5c] to-[#8f5678] text-lg font-bold leading-none text-white shadow-lg shadow-[#6d3d5c]/30">
-        N
-      </span>
-      <span
+      {/* Native img keeps the logo path simple in shared brand marks. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/logo/nex-pic-logo.png"
+        alt="Nexpic"
         className={cn(
-          "flex flex-col overflow-hidden leading-tight whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-in-out",
-          compact ? "ml-0 max-w-0 opacity-0" : "ml-3 max-w-40 opacity-100"
+          "object-contain",
+          compact ? "h-9 w-9 object-cover object-right" : "h-9 w-auto md:h-11",
+          light && "rounded-md bg-white px-1.5 py-0.5"
         )}
-      >
-        <span
-          className={cn(
-            "text-lg font-semibold tracking-tight",
-            light ? "text-white" : "text-slate-900",
-          )}
-        >
-          Nexpic
-        </span>
-        <span
-          className={cn(
-            "text-[11px] font-medium tracking-[0.2em] uppercase",
-            light ? "text-white/60" : "text-[#5a324c]/80",
-          )}
-        >
-          Photo studio
-        </span>
-      </span>
+      />
     </span>
   );
 }
