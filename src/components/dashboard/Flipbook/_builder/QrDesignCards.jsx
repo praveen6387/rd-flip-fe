@@ -19,16 +19,44 @@ const greatVibes = Great_Vibes({
 const CARD_SHELL =
   "relative mx-auto flex w-[320px] max-w-full shrink-0 flex-col overflow-hidden rounded-sm shadow-[0_20px_60px_-28px_rgba(15,23,42,0.45)] ring-1 ring-stone-200/80";
 
+export const NEXPIC_LOGO_SRC = "/logo/nex-pic-logo.jpeg";
+const NEXPIC_LOGO_RATIO = 1600 / 533;
+
+export function NexpicLogo({ className, plate = false }) {
+  return (
+    // Native img keeps the JPEG available for html-to-image download.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={NEXPIC_LOGO_SRC}
+      alt="Nexpic"
+      className={cn(
+        "h-7 w-auto object-contain",
+        plate && "rounded-md bg-white px-1.5 py-0.5 shadow-sm",
+        className
+      )}
+    />
+  );
+}
+
 function QrBlock({ url, size = 148 }) {
+  const logoWidth = Math.round(size * 0.46);
+  const logoHeight = Math.max(14, Math.round(logoWidth / NEXPIC_LOGO_RATIO));
+
   return (
     <div className="grid place-items-center rounded-sm bg-white p-2">
       <QRCodeSVG
-        value={url}
+        value={url || " "}
         size={size}
-        level="M"
+        level="H"
         bgColor="#ffffff"
         fgColor="#111111"
         marginSize={0}
+        imageSettings={{
+          src: NEXPIC_LOGO_SRC,
+          width: logoWidth,
+          height: logoHeight,
+          excavate: true,
+        }}
       />
     </div>
   );
@@ -69,6 +97,7 @@ export function CardShareLove({ cardRef, color, url, title, dateLabel, studioNam
         <QrLeafTop className="h-auto w-full" variant={color.accent} />
       </div>
       <div className="relative z-10 mt-14 flex w-full flex-1 flex-col items-center">
+        <NexpicLogo className="mb-2 h-6" />
         <p
           className={cn(greatVibes.className, "text-center text-[2.4rem] leading-none")}
           style={{ color: color.ink }}
@@ -112,6 +141,7 @@ export function CardFrosted({ cardRef, color, url, title, dateLabel, studioName 
       style={{ aspectRatio: "3 / 4.35", backgroundColor: color.frostedBg }}
     >
       <div className="relative z-10 flex w-full flex-1 flex-col items-center text-center">
+        <NexpicLogo plate className="mb-4 h-7" />
         <div className="flex items-start justify-center gap-2">
           <p
             className={cn(greatVibes.className, "text-[2.2rem] leading-none")}
@@ -160,6 +190,7 @@ export function CardShareShots({ cardRef, color, url, title, dateLabel, studioNa
       style={{ aspectRatio: "3 / 4.35", backgroundColor: color.cardBg }}
     >
       <div className="relative z-10 flex w-full flex-1 flex-col items-center text-center">
+        <NexpicLogo className="mb-3 h-6" />
         <p
           className="font-heading text-[13px] tracking-[0.28em] uppercase"
           style={{ color: color.ink }}
@@ -222,6 +253,7 @@ export function CardCaptureMoment({
         <QrLeafTop className="h-auto w-full opacity-90" variant={color.accent} />
       </div>
       <div className="relative z-10 mt-12 flex w-full flex-1 flex-col items-center">
+        <NexpicLogo className="mb-2 h-6" />
         <p
           className={cn(greatVibes.className, "text-[2.2rem] leading-none")}
           style={{ color: color.ink }}
@@ -285,6 +317,7 @@ export function CardCaptureLove({
       </div>
 
       <div className="relative z-10 flex w-full flex-1 flex-col items-center text-center">
+        <NexpicLogo className="mb-3 h-6" />
         <div className="flex items-center gap-2">
           <QrCameraIcon className="size-8" color={color.ink} />
           <div className="text-left leading-none">
