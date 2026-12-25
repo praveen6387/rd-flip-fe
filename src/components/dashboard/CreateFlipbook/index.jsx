@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, Check, Loader2, Phone, Sparkles, Type } from "lucide-react";
+import { Check, Loader2, Phone, Sparkles, Type } from "lucide-react";
 import { toast } from "sonner";
 import PagePanel from "@/components/dashboard/_builder/PagePanel";
 import ViewportCenterOverlay from "@/components/dashboard/_builder/ViewportCenterOverlay";
@@ -18,6 +18,7 @@ import { ROUTES } from "@/lib/routes";
 import { useAuth } from "@/components/auth";
 import ImageCovers from "./_builder/ImageCovers";
 import SongPicker from "./_builder/SongPicker";
+import DateField from "@/components/dashboard/PhotoSelection/_builder/DateField";
 import { cn } from "@/lib/cn";
 import {
   formatCreditExpireDate,
@@ -131,12 +132,12 @@ function NoCreditsState({ isDark, expireLabel, reason }) {
 
 function FieldShell({ label, hint, htmlFor, required, isDark, children }) {
   return (
-    <div className="min-w-0 space-y-2.5">
-      <div className="flex h-6 items-center justify-between gap-2">
+    <div className="min-w-0 space-y-1.5">
+      <div className="flex h-5 items-center justify-between gap-2">
         <Label
           htmlFor={htmlFor}
           className={cn(
-            "text-[15px] font-semibold",
+            "text-sm font-semibold",
             isDark ? "text-white" : "text-slate-900"
           )}
         >
@@ -341,7 +342,7 @@ function CreateProgress({ state, isDark }) {
 
 function glassInput(isDark) {
   return cn(
-    "h-11 rounded-xl border px-3.5 text-[15px] shadow-none",
+    "h-9 rounded-lg border px-3 text-sm shadow-none",
     isDark
       ? "border-white/12 bg-[#1a222d] text-white placeholder:text-slate-500 focus-visible:border-sky-400/50 focus-visible:bg-[#1f2936] focus-visible:ring-sky-400/20"
       : "border-[#e0d5c4]/90 bg-[#fffcf8]/95 text-slate-900 placeholder:text-slate-400 focus-visible:border-sky-400/60 focus-visible:bg-white focus-visible:ring-sky-300/30"
@@ -543,7 +544,7 @@ export default function CreateFlipbook({ error, songs = [] }) {
         ) : null}
         <section
           className={cn(
-            "relative z-20 space-y-5 rounded-[1.6rem] border p-5 sm:p-7",
+            "relative z-20 space-y-3 rounded-[1.25rem] border p-4 sm:p-5",
             isDark
               ? "border-white/12 bg-[#121820]/68 backdrop-blur-2xl"
               : "border-white/70 bg-white/62 shadow-[0_18px_40px_-24px_rgba(80,90,140,0.32)] backdrop-blur-2xl"
@@ -552,7 +553,7 @@ export default function CreateFlipbook({ error, songs = [] }) {
           <div>
             <h3
               className={cn(
-                "text-lg font-semibold tracking-tight",
+                "text-base font-semibold tracking-tight",
                 isDark ? "text-white" : "text-slate-900"
               )}
             >
@@ -560,15 +561,15 @@ export default function CreateFlipbook({ error, songs = [] }) {
             </h3>
             <p
               className={cn(
-                "mt-1.5 text-[15px] leading-6",
+                "mt-0.5 text-sm leading-5",
                 isDark ? "text-slate-300" : "text-slate-600"
               )}
             >
-              The basics clients will see first.
+              Clients see the title, date, description, and song first.
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10.5rem] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-2">
             <FieldShell
               label="Title"
               htmlFor="flipbook-title"
@@ -578,7 +579,7 @@ export default function CreateFlipbook({ error, songs = [] }) {
               <div className="relative">
                 <Type
                   className={cn(
-                    "pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2",
+                    "pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2",
                     isDark ? "text-slate-500" : "text-slate-400"
                   )}
                 />
@@ -590,7 +591,7 @@ export default function CreateFlipbook({ error, songs = [] }) {
                   placeholder="Riya and Aman"
                   value={form.title}
                   onChange={(event) => update("title", event.target.value)}
-                  className={cn(glassInput(isDark), "pl-9")}
+                  className={cn(glassInput(isDark), "pl-8")}
                 />
               </div>
             </FieldShell>
@@ -601,27 +602,15 @@ export default function CreateFlipbook({ error, songs = [] }) {
               required
               isDark={isDark}
             >
-              <div className="relative">
-                <CalendarDays
-                  className={cn(
-                    "pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2",
-                    isDark ? "text-slate-500" : "text-slate-400"
-                  )}
-                />
-                <Input
-                  id="flipbook-date"
-                  name="date"
-                  type="date"
-                  required
-                  value={form.date}
-                  onChange={(event) => update("date", event.target.value)}
-                  className={cn(glassInput(isDark), "w-full pl-9")}
-                />
-              </div>
+              <DateField
+                value={form.date}
+                onChange={(value) => update("date", value)}
+                placeholder="Select date"
+                triggerClassName={cn(glassInput(isDark), "h-9 pr-8 pl-2.5 focus:ring-2 focus:ring-sky-300/40")}
+                iconClassName={isDark ? "size-3.5 text-slate-500" : "size-3.5 text-slate-400"}
+              />
             </FieldShell>
-          </div>
 
-          <div className="grid grid-cols-2 items-start gap-4">
             <FieldShell
               label="Description"
               htmlFor="flipbook-description"

@@ -274,7 +274,7 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                           isDark ? "text-slate-200" : "text-slate-700"
                         )}
                       >
-                        <CalendarDays className="size-3.5 opacity-70" />
+                        <CalendarDays className={cn("size-3.5", isDark ? "text-amber-300" : "text-amber-600")} />
                         {formatDate(item.date)}
                       </span>
                     </td>
@@ -298,11 +298,11 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                         )}
                       >
                         <span className="inline-flex items-center gap-1.5">
-                          <Eye className="size-3.5 opacity-70" />
+                          <Eye className={cn("size-3.5", isDark ? "text-sky-300" : "text-sky-600")} />
                           {formatCount(item.view_count)}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <Heart className="size-3.5 opacity-70" />
+                          <Heart className={cn("size-3.5", isDark ? "text-rose-300" : "text-rose-500")} />
                           {formatCount(item.like_count)}
                         </span>
                       </div>
@@ -319,7 +319,7 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                               : "text-slate-600 hover:text-slate-900"
                           )}
                         >
-                          <Copy className="size-3" />
+                          <Copy className={cn("size-3", isDark ? "text-indigo-300" : "text-indigo-500")} />
                           {item.flip_id}
                         </button>
                       ) : (
@@ -336,7 +336,7 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                                 title="Recharge to restore View"
                                 aria-disabled
                               >
-                                <Eye className="size-3.5" />
+                                <Eye className="size-3.5 text-sky-500" />
                                 View
                               </span>
                               <span
@@ -344,7 +344,7 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                                 title="Recharge to restore QR"
                                 aria-disabled
                               >
-                                <QrCode className="size-3.5" />
+                                <QrCode className="size-3.5 text-violet-500" />
                                 QR
                               </span>
                             </>
@@ -356,7 +356,7 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                                 rel="noopener noreferrer"
                                 className={actionBtn}
                               >
-                                <Eye className="size-3.5" />
+                                <Eye className={cn("size-3.5", isDark ? "text-sky-300" : "text-sky-600")} />
                                 View
                               </Link>
                               <button
@@ -364,7 +364,7 @@ export default function FlipbookTable({ flipbooks, onFlipbooksChange }) {
                                 onClick={() => setQrFlipbook(item)}
                                 className={actionBtn}
                               >
-                                <QrCode className="size-3.5" />
+                                <QrCode className={cn("size-3.5", isDark ? "text-violet-300" : "text-violet-600")} />
                                 QR
                               </button>
                             </>

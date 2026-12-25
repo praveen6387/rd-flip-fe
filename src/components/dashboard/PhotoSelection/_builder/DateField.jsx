@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarDays, X } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/cn";
 
 function parseDate(value) {
   if (!value) return undefined;
@@ -24,7 +25,7 @@ function formatDate(value) {
   return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export default function DateField({ value = "", onChange, min = "", placeholder = "Select date", disabled = false, className = "", compact = false }) {
+export default function DateField({ value = "", onChange, min = "", placeholder = "Select date", disabled = false, className = "", compact = false, triggerClassName = "", iconClassName = "" }) {
   const [open, setOpen] = useState(false);
   const selected = parseDate(value);
   const minDate = parseDate(min);
@@ -45,9 +46,9 @@ export default function DateField({ value = "", onChange, min = "", placeholder 
     <div className={`relative ${className}`}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" disabled={disabled} className={`flex w-full items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 pr-9 text-left text-sm outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-50 ${compact ? "px-3 py-1.5" : "px-3.5 py-2.5"}`}>
-            <CalendarDays className="size-4 shrink-0 text-amber-600" />
-            <span className={`min-w-0 flex-1 truncate ${value ? "font-medium text-stone-800" : "text-stone-400"}`}>{value ? formatDate(value) : placeholder}</span>
+          <button type="button" disabled={disabled} className={cn("flex w-full items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 pr-9 text-left text-sm outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-50", compact ? "px-3 py-1.5" : "px-3.5 py-2.5", triggerClassName)}>
+            <CalendarDays className={cn("size-4 shrink-0 text-amber-600", iconClassName)} />
+            <span className={cn("min-w-0 flex-1 truncate", value ? "font-medium" : "text-stone-400")}>{value ? formatDate(value) : placeholder}</span>
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto gap-0 p-2">

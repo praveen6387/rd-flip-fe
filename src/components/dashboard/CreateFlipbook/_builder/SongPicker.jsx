@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 function glassInput(isDark) {
   return cn(
-    "h-11 rounded-xl border px-3.5 text-[15px] shadow-none",
+    "h-9 rounded-lg border px-3 text-sm shadow-none",
     isDark
       ? "border-white/12 bg-[#1a222d] text-white placeholder:text-slate-500 focus-visible:border-sky-400/50 focus-visible:bg-[#1f2936] focus-visible:ring-sky-400/20"
       : "border-[#e0d5c4]/90 bg-[#fffcf8]/95 text-slate-900 placeholder:text-slate-400 focus-visible:border-sky-400/60 focus-visible:bg-white focus-visible:ring-sky-300/30"
@@ -802,12 +802,12 @@ export default function SongPicker({
           onClick={() => setOpen(true)}
           className={cn(
             glassInput(isDark),
-            "flex w-full items-center gap-2 pr-3 pl-9 text-left font-normal"
+            "relative flex w-full items-center gap-2 pr-3 pl-8 text-left font-normal"
           )}
         >
           <Search
             className={cn(
-              "pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2",
+              "pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2",
               isDark ? "text-slate-500" : "text-slate-400"
             )}
           />

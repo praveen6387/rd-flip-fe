@@ -9,12 +9,16 @@ import { cn } from "@/lib/cn";
 import { isAcceptedImage, optimizeImage } from "./optimizeImage";
 
 const SLOTS = [
-  { key: "frontCover", title: "Front cover", hint: "Closed front of the book" },
-  { key: "frontDm", title: "Front DM", hint: "Pages after the front cover" },
-  { key: "backDm", title: "Back DM", hint: "Pages before the back cover" },
-  { key: "backCover", title: "Back cover", hint: "Closed back of the book" },
-  { key: "middle", title: "Inner sheet", hint: "Pages inside the book" },
+  { key: "frontCover", title: "Front cover", hint: "Closed front of the book", single: true },
+  { key: "frontDm", title: "Front DM", hint: "One page after the front cover", single: true },
+  { key: "backDm", title: "Back DM", hint: "One page before the back cover", single: true },
+  { key: "backCover", title: "Back cover", hint: "Closed back of the book", single: true },
+  { key: "middle", title: "Inner sheet", hint: "Pages inside the book", single: false },
 ];
+
+function isSingleSlot(zone) {
+  return SLOTS.find((slot) => slot.key === zone)?.single;
+}
 
 const OPTIMIZE_CONCURRENCY = 3;
 
@@ -81,6 +85,11 @@ export default function ImageCovers({ covers, onChange, isDark }) {
     }
 
     if (!queued.length) return;
+
+    if (isSingleSlot(zone) && queued.length > 1) {
+      toast.error("This section takes one photo.");
+      queued.splice(1);
+    }
 
     const created = new Array(queued.length);
     let finished = 0;
@@ -172,6 +181,13 @@ export default function ImageCovers({ covers, onChange, isDark }) {
         dragging.index < targetIndex ? targetIndex - 1 : targetIndex;
       next.splice(Math.max(0, insertAt), 0, item);
       publish({ ...parts, [targetZone]: next });
+    } else if (isSingleSlot(targetZone) && parts[targetZone].length) {
+      const replaced = parts[targetZone][0];
+      publish({
+        ...parts,
+        [dragging.zone]: [...fromList, replaced],
+        [targetZone]: [item],
+      });
     } else {
       const toList = parts[targetZone].slice();
       toList.splice(targetIndex, 0, item);
@@ -197,9 +213,9 @@ export default function ImageCovers({ covers, onChange, isDark }) {
           : "border-white/70 bg-white/62 shadow-[0_18px_40px_-24px_rgba(80,90,140,0.32)] backdrop-blur-2xl"
       )}
     >
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-            <h3
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <h3
             className={cn(
               "text-lg font-semibold tracking-tight",
               isDark ? "text-white" : "text-slate-900"
@@ -209,48 +225,50 @@ export default function ImageCovers({ covers, onChange, isDark }) {
           </h3>
           <p
             className={cn(
-              "mt-1.5 max-w-xl text-[15px] leading-6",
-              isDark ? "text-slate-300" : "text-slate-600"
+              "shrink-0 text-[15px] font-semibold",
+              isDark ? "text-slate-200" : "text-slate-700"
             )}
           >
-            Front cover, front DM, back DM, back cover, then inner sheet. A new upload replaces that section.
+            {used} {used === 1 ? "photo" : "photos"}
           </p>
         </div>
         <p
           className={cn(
-            "text-[15px] font-semibold",
-            isDark ? "text-slate-200" : "text-slate-700"
+            "text-sm leading-5 md:whitespace-nowrap",
+            isDark ? "text-slate-300" : "text-slate-600"
           )}
         >
-          {used} {used === 1 ? "photo" : "photos"}
+          Front cover, front DM, back DM, back cover, then inner sheet. A new upload replaces that section.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         {SLOTS.map((zone) => (
-          <CoverZone
-            key={zone.key}
-            zone={zone}
-            images={parts[zone.key]}
-            isDark={isDark}
-            dense={zone.key === "middle"}
-            disabled={Boolean(progress)}
-            canAdd
-            dragging={dragging}
-            dropTarget={dropTarget}
-            onFiles={(files) => addFiles(zone.key, files)}
-            onRemove={(id) => removeItem(zone.key, id)}
-            onMove={(index, direction) => moveItem(zone.key, index, direction)}
-            onDragStart={(index) => setDragging({ zone: zone.key, index })}
-            onDragOverIndex={(index) =>
-              setDropTarget({ zone: zone.key, index })
-            }
-            onDropAt={(index) => handleDrop(zone.key, index)}
-            onDragEnd={() => {
-              setDragging(null);
-              setDropTarget(null);
-            }}
-          />
+          <div key={zone.key} className={zone.key === "middle" ? "sm:col-span-2" : ""}>
+            <CoverZone
+              zone={zone}
+              images={parts[zone.key]}
+              isDark={isDark}
+              dense={zone.key === "middle"}
+            single={zone.single}
+              disabled={Boolean(progress)}
+              canAdd
+              dragging={dragging}
+              dropTarget={dropTarget}
+              onFiles={(files) => addFiles(zone.key, files)}
+              onRemove={(id) => removeItem(zone.key, id)}
+              onMove={(index, direction) => moveItem(zone.key, index, direction)}
+              onDragStart={(index) => setDragging({ zone: zone.key, index })}
+              onDragOverIndex={(index) =>
+                setDropTarget({ zone: zone.key, index })
+              }
+              onDropAt={(index) => handleDrop(zone.key, index)}
+              onDragEnd={() => {
+                setDragging(null);
+                setDropTarget(null);
+              }}
+            />
+          </div>
         ))}
       </div>
 
@@ -291,6 +309,7 @@ function CoverZone({
   images,
   isDark,
   dense,
+  single,
   disabled,
   canAdd,
   dragging,
@@ -343,7 +362,7 @@ function CoverZone({
             )}
           >
             {zone.hint}
-            {images.length ? ` · ${images.length} added` : ""}
+            {images.length ? ` · ${images.length} added` : single ? " · One photo" : ""}
           </p>
         </div>
         <button
@@ -364,7 +383,7 @@ function CoverZone({
           ref={inputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          multiple
+          multiple={!single}
           className="sr-only"
           onChange={(event) => {
             onFiles(event.target.files);
@@ -385,7 +404,7 @@ function CoverZone({
               : "border-stone-300 text-slate-500 hover:border-stone-400 hover:bg-white/50"
           )}
         >
-          Drop photos here or click to upload
+          {single ? "Drop a photo here or click to upload" : "Drop photos here or click to upload"}
         </button>
       ) : (
         <ul
@@ -393,7 +412,9 @@ function CoverZone({
             "grid gap-2.5",
             dense
               ? "grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
-              : "grid-cols-3 sm:grid-cols-4"
+              : single
+                ? "grid-cols-1"
+                : "grid-cols-2 sm:grid-cols-3"
           )}
         >
           {images.map((image, index) => {
@@ -401,6 +422,9 @@ function CoverZone({
               dropTarget?.zone === zone.key && dropTarget.index === index;
             const isDrag =
               dragging?.zone === zone.key && dragging.index === index;
+            const hasSize = Boolean(image.width && image.height);
+            const portrait = hasSize && image.height > image.width;
+            const landscapePreview = single && hasSize && !portrait;
 
             return (
               <li
@@ -418,43 +442,57 @@ function CoverZone({
                 }}
                 onDragEnd={onDragEnd}
                 className={cn(
-                  "group relative aspect-[4/3] overflow-hidden rounded-xl border bg-black/10",
+                  "group relative overflow-hidden rounded-xl border bg-black/10",
+                  landscapePreview ? "" : "aspect-[4/3]",
                   isDark ? "border-white/15" : "border-white/70",
                   isDrop && "ring-2 ring-sky-400",
                   isDrag && "opacity-50"
                 )}
+                style={landscapePreview ? { aspectRatio: `${image.width} / ${image.height}` } : undefined}
               >
                 <img
                   src={image.previewUrl}
                   alt={image.name}
-                  className="size-full object-cover"
+                  className={
+                    single
+                      ? landscapePreview
+                        ? "block h-auto w-full object-contain"
+                        : "size-full object-contain"
+                      : "size-full object-cover"
+                  }
                 />
                 <span className="absolute top-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                   {index + 1}
                 </span>
                 <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-linear-to-t from-black/70 to-transparent px-1 py-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                  <span className="hidden cursor-grab text-white/80 sm:inline">
-                    <GripVertical className="size-3.5" />
-                  </span>
+                  {single ? null : (
+                    <span className="hidden cursor-grab text-white/80 sm:inline">
+                      <GripVertical className="size-3.5" />
+                    </span>
+                  )}
                   <div className="ml-auto flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      aria-label="Move earlier"
-                      disabled={index === 0}
-                      onClick={() => onMove(index, -1)}
-                      className="grid size-6 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30"
-                    >
-                      <ChevronLeft className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Move later"
-                      disabled={index === images.length - 1}
-                      onClick={() => onMove(index, 1)}
-                      className="grid size-6 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30"
-                    >
-                      <ChevronRight className="size-3.5" />
-                    </button>
+                    {single ? null : (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Move earlier"
+                          disabled={index === 0}
+                          onClick={() => onMove(index, -1)}
+                          className="grid size-6 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30"
+                        >
+                          <ChevronLeft className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Move later"
+                          disabled={index === images.length - 1}
+                          onClick={() => onMove(index, 1)}
+                          className="grid size-6 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30"
+                        >
+                          <ChevronRight className="size-3.5" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       aria-label="Remove photo"
