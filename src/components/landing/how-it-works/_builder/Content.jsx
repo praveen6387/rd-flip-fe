@@ -21,12 +21,12 @@ const STEPS = [
   {
     n: "04",
     title: "Upload the pages",
-    body: "Front cover, then back cover, then middle images. Each section accepts multiple photos.",
+    body: "Front cover, front DM, back DM, and back cover take one photo each. Inner sheet can take many photos.",
   },
   {
     n: "05",
-    title: "Rearrange & create",
-    body: "Fix the order on the same screen, then create. The new book lands in your library.",
+    title: "Arrange & create",
+    body: "Reorder inner sheet photos if needed, then create. The new book lands in your library.",
   },
 ];
 
@@ -113,7 +113,22 @@ function OpenSpread({ left, right, title, caption, isDark = false }) {
   );
 }
 
-function LayoutBlock({ badge, title, body, children, isDark = false, index = 0 }) {
+function LayoutBlock({
+  badge,
+  title,
+  body,
+  children,
+  isDark = false,
+  index = 0,
+  columns = 3,
+}) {
+  const gridClass =
+    columns === 1
+      ? "grid-cols-1"
+      : columns === 2
+        ? "sm:grid-cols-2"
+        : "sm:grid-cols-2 lg:grid-cols-3";
+
   return (
     <MotionCard
       index={index}
@@ -140,9 +155,7 @@ function LayoutBlock({ badge, title, body, children, isDark = false, index = 0 }
           </p>
         </div>
       </div>
-      <div className="mt-5 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {children}
-      </div>
+      <div className={`mt-5 grid items-start gap-4 ${gridClass}`}>{children}</div>
     </MotionCard>
   );
 }
@@ -170,7 +183,7 @@ export default function Content({ isDark = false }) {
             isDark ? "text-slate-300" : "text-slate-500"
           }`}
         >
-          One path: details → covers → inner sheet → create.
+          One path: details → cover and DM photos → inner sheet → create.
         </p>
       </div>
 
@@ -231,18 +244,19 @@ export default function Content({ isDark = false }) {
               isDark ? "text-slate-300" : "text-slate-500"
             }`}
           >
-            Front, middle, and back each place photos differently — closed edges,
-            white halves, and full photo spreads.
+            Front cover, front DM, back DM, and back cover take one photo each.
+            Inner sheet photos become full spreads inside the book.
           </p>
         </div>
 
-        <div className="mt-6 space-y-4">
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
           <LayoutBlock
             index={0}
             isDark={isDark}
             badge="F"
-            title="Front cover images"
-            body="First page is a closed-book right side. Next open spread is white left + photo right. Extra front uploads keep that white · photo pattern."
+            title="Front cover"
+            body="One photo. This is the closed front of the book."
+            columns={1}
           >
             <ClosedPage
               isDark={isDark}
@@ -250,28 +264,66 @@ export default function Content({ isDark = false }) {
               title="Page 1 · closed"
               caption="Closed book — cover photo on the front."
             />
-            <OpenSpread
-              isDark={isDark}
-              left="white"
-              right="photo"
-              title="Pages 2–3 · open"
-              caption="Left white · right your upload."
-            />
-            <OpenSpread
-              isDark={isDark}
-              left="white"
-              right="photo"
-              title="More front uploads"
-              caption="Same pattern continues for each extra image."
-            />
           </LayoutBlock>
 
           <LayoutBlock
             index={1}
             isDark={isDark}
-            badge="M"
-            title="Middle images"
-            body="Inside pages are full spreads — half photo on the left, half photo on the right, and so on."
+            badge="D"
+            title="Front DM"
+            body="One photo. It sits on the first open spread after the front cover."
+            columns={1}
+          >
+            <OpenSpread
+              isDark={isDark}
+              left="white"
+              right="photo"
+              title="Pages 2–3 · open"
+              caption="Left white · right your front DM photo."
+            />
+          </LayoutBlock>
+
+          <LayoutBlock
+            index={2}
+            isDark={isDark}
+            badge="D"
+            title="Back DM"
+            body="One photo. It sits on the open spread just before the back cover."
+            columns={1}
+          >
+            <OpenSpread
+              isDark={isDark}
+              left="photo"
+              right="white"
+              title="Pages n−3 · n−2"
+              caption="Left your back DM photo · right white."
+            />
+          </LayoutBlock>
+
+          <LayoutBlock
+            index={3}
+            isDark={isDark}
+            badge="B"
+            title="Back cover"
+            body="One photo. This is the closed back of the book."
+            columns={1}
+          >
+            <ClosedPage
+              isDark={isDark}
+              side="left"
+              title="Page n · closed"
+              caption="Closed book — last photo on the back."
+            />
+          </LayoutBlock>
+        </div>
+
+        <div className="mt-4">
+          <LayoutBlock
+            index={4}
+            isDark={isDark}
+            badge="I"
+            title="Inner sheet"
+            body="Many photos. Each inner sheet photo is a full spread — half on the left, half on the right."
           >
             <OpenSpread
               isDark={isDark}
@@ -285,43 +337,14 @@ export default function Content({ isDark = false }) {
               left="photo"
               right="photo"
               title="Next spread"
-              caption="Continues the same way for more middles."
+              caption="Continues the same way for more inner sheets."
             />
             <OpenSpread
               isDark={isDark}
               left="photo"
               right="photo"
-              title="More middle uploads"
+              title="More inner sheets"
               caption="Same left · right photo pairing keeps going."
-            />
-          </LayoutBlock>
-
-          <LayoutBlock
-            index={2}
-            isDark={isDark}
-            badge="B"
-            title="Back cover images"
-            body="Near the end: photo left · white right. The last page is a closed-book left side."
-          >
-            <OpenSpread
-              isDark={isDark}
-              left="photo"
-              right="white"
-              title="More back uploads"
-              caption="Extra images add more photo · white spreads."
-            />
-            <OpenSpread
-              isDark={isDark}
-              left="photo"
-              right="white"
-              title="Pages n−3 · n−2"
-              caption="Left your upload · right white."
-            />
-            <ClosedPage
-              isDark={isDark}
-              side="left"
-              title="Page n · closed"
-              caption="Closed book — last photo on the back."
             />
           </LayoutBlock>
         </div>

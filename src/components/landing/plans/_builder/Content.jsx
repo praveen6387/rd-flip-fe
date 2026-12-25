@@ -38,7 +38,7 @@ export default function Content({ plans = [], isDark = false }) {
 
   return (
     <div>
-      <div className="max-w-xl">
+      <div>
         <p
           className={cn(
             "text-sm font-medium uppercase tracking-[0.22em] sm:text-base",
@@ -49,7 +49,7 @@ export default function Content({ plans = [], isDark = false }) {
         </p>
         <h2
           className={cn(
-            "mt-4 font-heading text-4xl leading-tight sm:text-5xl",
+            "mt-4 whitespace-nowrap font-heading text-[1.65rem] leading-tight sm:text-4xl lg:text-5xl",
             isDark ? "text-white" : "text-slate-900"
           )}
         >
@@ -57,7 +57,7 @@ export default function Content({ plans = [], isDark = false }) {
         </h2>
         <p
           className={cn(
-            "mt-5 text-lg leading-8 sm:text-xl sm:leading-9",
+            "mt-5 max-w-xl text-lg leading-8 sm:text-xl sm:leading-9",
             isDark ? "text-slate-300" : "text-slate-500"
           )}
         >
