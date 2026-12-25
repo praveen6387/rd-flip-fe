@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import MotionCard from "@/components/landing/_builder/MotionCard";
+import SectionDivider from "@/components/landing/_builder/SectionDivider";
 import { useLandingTheme } from "@/lib/landing/ThemeProvider";
 
 const STUDIO_STEPS = [
@@ -163,7 +164,7 @@ export default function PhotoSelectionDetails() {
   const { isDark } = useLandingTheme();
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <div>
         <p
           className={`text-sm font-medium uppercase tracking-[0.22em] ${
@@ -190,6 +191,8 @@ export default function PhotoSelectionDetails() {
         </p>
       </div>
 
+      <SectionDivider inset />
+
       <div>
         <SectionTitle isDark={isDark}>Studio steps</SectionTitle>
         <p className={`mt-2 max-w-3xl text-sm leading-6 sm:text-base ${isDark ? "text-slate-300" : "text-slate-500"}`}>
@@ -213,6 +216,8 @@ export default function PhotoSelectionDetails() {
         </ol>
       </div>
 
+      <SectionDivider inset />
+
       <div>
         <SectionTitle isDark={isDark}>What the studio does in the dashboard</SectionTitle>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -235,6 +240,8 @@ export default function PhotoSelectionDetails() {
           ))}
         </div>
       </div>
+
+      <SectionDivider inset />
 
       <div>
         <SectionTitle isDark={isDark}>Upload photos</SectionTitle>
@@ -260,6 +267,8 @@ export default function PhotoSelectionDetails() {
         </div>
       </div>
 
+      <SectionDivider inset />
+
       <div>
         <SectionTitle isDark={isDark}>Selection rules</SectionTitle>
         <p className={`mt-2 max-w-3xl text-sm leading-6 sm:text-base ${isDark ? "text-slate-300" : "text-slate-500"}`}>
@@ -280,6 +289,8 @@ export default function PhotoSelectionDetails() {
         </div>
       </div>
 
+      <SectionDivider inset />
+
       <div>
         <SectionTitle isDark={isDark}>After the client confirms</SectionTitle>
         <div className={`mt-4 space-y-3 text-sm leading-6 sm:text-base sm:leading-7 ${isDark ? "text-slate-300" : "text-slate-600"}`}>
@@ -295,6 +306,8 @@ export default function PhotoSelectionDetails() {
           </p>
         </div>
       </div>
+
+      <SectionDivider inset />
 
       <div>
         <SectionTitle isDark={isDark}>Client steps</SectionTitle>
@@ -314,6 +327,8 @@ export default function PhotoSelectionDetails() {
           ))}
         </ol>
       </div>
+
+      <SectionDivider inset />
 
       <div>
         <SectionTitle isDark={isDark}>What the client can do</SectionTitle>

@@ -108,7 +108,7 @@ export default function LandingBand({ children }) {
           ) : null}
         </div>
 
-        <AmbientFx particleCount={48} bubbleCount={10} />
+        <AmbientFx particleCount={48} />
 
         <div className="relative z-[2]">{children}</div>
       </div>

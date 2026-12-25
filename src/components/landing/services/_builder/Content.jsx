@@ -1,20 +1,22 @@
 "use client";
 
-import Link from "next/link";
+import { useCallback, useState } from "react";
 import { BookImage, Heart, Images, QrCode, Shield, UploadCloud } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { ROUTES } from "@/lib/routes";
 import MotionCard from "@/components/landing/_builder/MotionCard";
+import ServiceModal from "./ServiceModal";
 
 const SERVICES = [
   {
     id: "flipbook",
-    href: ROUTES.serviceFlipbook,
     title: "Flipbook",
     icon: BookImage,
     tone: "from-indigo-500 to-sky-500",
+    heading: "Digital flipbooks for every event",
     summary:
       "Turn event photos into a digital flipbook with page-turn viewing, optional music, and QR sharing.",
+    detail:
+      "Create a page-turn book from event photos, add optional music, and share it with a QR code. The client opens it in the browser with no app.",
     points: [
       { icon: Images, text: "Upload front cover, DM pages, back cover, and inner sheet photos." },
       { icon: QrCode, text: "Share a QR code. The book opens in the browser with no app." },
@@ -23,12 +25,14 @@ const SERVICES = [
   },
   {
     id: "photo_selection",
-    href: ROUTES.servicePhotoSelection,
     title: "Photo Selection",
     icon: Heart,
     tone: "from-rose-500 to-pink-500",
+    heading: "Private photo selection for clients",
     summary:
       "Upload event photos, set selection rules, and let the client pick photos with a private access code.",
+    detail:
+      "Upload the event photos, set how many photos the client can pick, and share a private link with an access code. The client hearts photos, then confirms the final list for the studio.",
     points: [
       { icon: UploadCloud, text: "Upload folders and files, then keep photos grouped for the client." },
       { icon: Shield, text: "Share a private link and access code with a selection deadline." },
@@ -38,6 +42,10 @@ const SERVICES = [
 ];
 
 export default function Content({ isDark = false }) {
+  const [openService, setOpenService] = useState(null);
+  const active = SERVICES.find((service) => service.id === openService);
+  const closeModal = useCallback(() => setOpenService(null), []);
+
   return (
     <div>
       <div>
@@ -126,15 +134,24 @@ export default function Content({ isDark = false }) {
                 </li>
               ))}
             </ul>
-            <Link
-              href={service.href}
-              className="theme-cta mt-6 inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold text-white"
+            <button
+              type="button"
+              onClick={() => setOpenService(service.id)}
+              className="theme-cta mt-6 inline-flex h-11 cursor-pointer items-center justify-center rounded-full px-5 text-sm font-semibold text-white"
             >
               See more info
-            </Link>
+            </button>
           </MotionCard>
         ))}
       </div>
+
+      <ServiceModal
+        service={active}
+        services={SERVICES}
+        isDark={isDark}
+        onClose={closeModal}
+        onSelect={setOpenService}
+      />
     </div>
   );
 }

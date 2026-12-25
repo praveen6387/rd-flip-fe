@@ -3,12 +3,17 @@
 import { cn } from "@/lib/cn";
 import { useLandingTheme } from "@/lib/landing/ThemeProvider";
 
-export default function SectionDivider() {
+export default function SectionDivider({ inset = false }) {
   const { isDark } = useLandingTheme();
 
   return (
     <div className="relative z-10" aria-hidden>
-      <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-6">
+      <div
+        className={cn(
+          "mx-auto flex w-full items-center gap-3",
+          inset ? "" : "max-w-7xl px-6"
+        )}
+      >
         <span
           className={cn(
             "h-px flex-1 bg-linear-to-r from-transparent",

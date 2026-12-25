@@ -9,17 +9,7 @@ const PARTICLE_COLORS = [
   "rgba(129,140,248,",
 ];
 
-const BUBBLE_COLORS = [
-  "rgba(251,113,133,",
-  "rgba(192,132,252,",
-  "rgba(56,189,248,",
-];
-
-/** One canvas for particles + bubbles — smoother than two rAF loops. */
-export default function AmbientFx({
-  particleCount = 48,
-  bubbleCount = 10,
-}) {
+export default function AmbientFx({ particleCount = 48 }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -38,7 +28,6 @@ export default function AmbientFx({
     const FRAME_MS = 1000 / 30; // cap FX at ~30fps
 
     let particles = [];
-    let bubbles = [];
 
     const spawnParticle = () => ({
       x: Math.random() * width,
@@ -47,17 +36,6 @@ export default function AmbientFx({
       speed: Math.random() * 0.26 + 0.08,
       alpha: Math.random() * 0.35 + 0.25,
       color: PARTICLE_COLORS[(Math.random() * PARTICLE_COLORS.length) | 0],
-    });
-
-    const spawnBubble = (fromBottom = false) => ({
-      x: Math.random() * width,
-      y: fromBottom ? height + 40 : Math.random() * height,
-      r: Math.random() * 8 + 5,
-      speed: Math.random() * 0.3 + 0.12,
-      drift: (Math.random() - 0.5) * 0.22,
-      wobble: Math.random() * Math.PI * 2,
-      alpha: Math.random() * 0.16 + 0.1,
-      color: BUBBLE_COLORS[(Math.random() * BUBBLE_COLORS.length) | 0],
     });
 
     const resize = () => {
@@ -71,7 +49,6 @@ export default function AmbientFx({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
 
       particles = Array.from({ length: particleCount }, spawnParticle);
-      bubbles = Array.from({ length: bubbleCount }, () => spawnBubble(false));
     };
 
     const draw = (now) => {
@@ -96,27 +73,6 @@ export default function AmbientFx({
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
       }
-
-      for (let i = 0; i < bubbles.length; i++) {
-        const b = bubbles[i];
-        b.wobble += 0.01;
-        b.y -= b.speed;
-        b.x += b.drift + Math.sin(b.wobble) * 0.22;
-        if (b.y < -b.r - 8) Object.assign(b, spawnBubble(true));
-        if (b.x < -b.r) b.x = width + b.r;
-        if (b.x > width + b.r) b.x = -b.r;
-
-        ctx.beginPath();
-        ctx.fillStyle = `${b.color}${b.alpha * 0.28})`;
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.strokeStyle = `${b.color}${Math.min(b.alpha + 0.18, 0.4)})`;
-        ctx.lineWidth = 1;
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
     };
 
     const onVisibility = () => {
@@ -140,7 +96,7 @@ export default function AmbientFx({
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [particleCount, bubbleCount]);
+  }, [particleCount]);
 
   return (
     <canvas

@@ -11,7 +11,7 @@ export default function LegacySectionRedirect() {
 
   useEffect(() => {
     if (MOVED_HASHES.has(window.location.hash)) {
-      router.replace(ROUTES.serviceFlipbook);
+      router.replace(ROUTES.services);
     }
   }, [router]);
 

@@ -13,6 +13,5 @@ export function sectionHref(pathname, hash) {
 
 export function isNavLinkActive(pathname, active, href) {
   if (href.startsWith("/")) return pathname === href;
-  if (href === "#services" && pathname.startsWith("/services")) return true;
   return pathname === "/" && active === href;
 }

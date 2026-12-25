@@ -5,16 +5,12 @@ import { cn } from "@/lib/cn";
 import { useLandingTheme } from "@/lib/landing/ThemeProvider";
 import Glows from "./_builder/Glows";
 import Grid from "./_builder/Grid";
-import Orb from "./_builder/Orb";
 
 export default function Background() {
   const { isDark } = useLandingTheme();
   const pathname = usePathname();
   // Home uses LandingBand bg + AmbientFx — skip extra canvases/blurs there.
-  const usesLandingBand =
-    pathname === "/" ||
-    pathname === "/services/flipbook" ||
-    pathname === "/services/photo-selection";
+  const usesLandingBand = pathname === "/";
 
   return (
     <div
@@ -29,7 +25,6 @@ export default function Background() {
         <>
           <Grid isDark={isDark} />
           <Glows isDark={isDark} />
-          <Orb />
         </>
       )}
     </div>
