@@ -1,5 +1,8 @@
 export const ROUTES = {
   home: "/",
+  services: "/#services",
+  serviceFlipbook: "/services/flipbook",
+  servicePhotoSelection: "/services/photo-selection",
   dashboard: "/dashboard",
   dashboardProfile: "/dashboard/profile",
   dashboardFlipbook: "/dashboard/flipbook",

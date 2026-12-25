@@ -1,13 +1,13 @@
 import {
-  AboutSection,
   ContactSection,
-  FeaturesSection,
   GallerySection,
   Home2Section,
-  HowItWorksSection,
   PlansSection,
+  ServicesSection,
 } from "@/components/landing";
 import LandingBand from "@/components/landing/_builder/LandingBand";
+import LegacySectionRedirect from "@/components/landing/_builder/LegacySectionRedirect";
+import SectionDivider from "@/components/landing/_builder/SectionDivider";
 import { listPlans } from "@/lib/api/server/plans";
 
 export default async function Home() {
@@ -15,13 +15,16 @@ export default async function Home() {
 
   return (
     <main className="flex-1">
+      <LegacySectionRedirect />
       <LandingBand>
         <Home2Section />
-        <AboutSection />
-        <FeaturesSection />
-        <HowItWorksSection />
+        <SectionDivider />
+        <ServicesSection />
+        <SectionDivider />
         <PlansSection plans={plans} />
+        <SectionDivider />
         <GallerySection />
+        <SectionDivider />
         <ContactSection />
       </LandingBand>
     </main>

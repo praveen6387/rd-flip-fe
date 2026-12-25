@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { cn } from "../../cn";
-import { LINKS, sectionHref } from "./links";
+import { LINKS, isNavLinkActive, sectionHref } from "./links";
 
 export default function NavLinks({ pathname, active, light = false }) {
   return (
     <nav className="hidden items-center gap-1 md:flex">
       {LINKS.map((link) => {
-        const isActive = pathname === "/" && active === link.href;
+        const isActive = isNavLinkActive(pathname, active, link.href);
         return (
           <Link
             key={link.href}

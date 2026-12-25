@@ -7,9 +7,9 @@ export function useActiveSection() {
   const [active, setActive] = useState("#home");
 
   useEffect(() => {
-    const elements = LINKS.map((link) => document.getElementById(link.href.slice(1))).filter(
-      Boolean,
-    );
+    const elements = LINKS.filter((link) => link.href.startsWith("#"))
+      .map((link) => document.getElementById(link.href.slice(1)))
+      .filter(Boolean);
 
     if (elements.length === 0) return;
 

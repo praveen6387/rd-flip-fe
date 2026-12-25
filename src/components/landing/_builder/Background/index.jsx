@@ -11,7 +11,10 @@ export default function Background() {
   const { isDark } = useLandingTheme();
   const pathname = usePathname();
   // Home uses LandingBand bg + AmbientFx — skip extra canvases/blurs there.
-  const isLandingHome = pathname === "/";
+  const usesLandingBand =
+    pathname === "/" ||
+    pathname === "/services/flipbook" ||
+    pathname === "/services/photo-selection";
 
   return (
     <div
@@ -22,7 +25,7 @@ export default function Background() {
           : "bg-linear-to-br from-white via-[#faf1fb] to-slate-50"
       )}
     >
-      {isLandingHome ? null : (
+      {usesLandingBand ? null : (
         <>
           <Grid isDark={isDark} />
           <Glows isDark={isDark} />

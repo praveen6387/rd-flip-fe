@@ -6,7 +6,7 @@ import { Menu, X } from "lucide-react";
 import GoogleTranslate from "@/components/GoogleTranslate";
 import { cn } from "../../cn";
 import LandingThemeToggle from "./LandingThemeToggle";
-import { LINKS, sectionHref } from "./links";
+import { LINKS, isNavLinkActive, sectionHref } from "./links";
 
 export default function MobileNav({
   pathname,
@@ -56,7 +56,7 @@ export default function MobileNav({
           </div>
           <nav className="grid grid-cols-2 gap-2">
             {LINKS.map((link) => {
-              const isActive = pathname === "/" && active === link.href;
+              const isActive = isNavLinkActive(pathname, active, link.href);
               return (
                 <Link
                   key={link.href}
