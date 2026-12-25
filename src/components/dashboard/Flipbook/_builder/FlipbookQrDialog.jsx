@@ -20,7 +20,7 @@ import {
   QR_DESIGNS,
   getQrColor,
 } from "./qrStyles";
-import { NEXPIC_LOGO_SRC, NexpicLogo, QrDesignCard } from "./QrDesignCards";
+import { NEXPIC_LOGO_SRC, QrDesignCard } from "./QrDesignCards";
 
 const EXPORT_WIDTH = 320;
 const EXPORT_HEIGHT = Math.round((EXPORT_WIDTH * 4.35) / 3);
@@ -55,12 +55,9 @@ function ScrollChips({ label, children }) {
   return (
     <div className="min-w-0 shrink-0">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <NexpicLogo className="h-4" />
-          <p className="text-[11px] font-medium tracking-[0.16em] text-slate-500 uppercase">
-            {label}
-          </p>
-        </div>
+        <p className="text-[11px] font-medium tracking-[0.16em] text-slate-500 uppercase">
+          {label}
+        </p>
         <p className="text-[10px] font-medium tracking-wide text-slate-400">
           scroll for more →
         </p>
@@ -207,10 +204,7 @@ export default function FlipbookQrDialog({ flipbook, open, onOpenChange }) {
         className="flex max-h-[min(92dvh,900px)] w-full max-w-md flex-col gap-4 overflow-hidden border-stone-200/70 bg-[#f7f4ef] p-5 sm:max-w-lg sm:p-6"
       >
         <DialogHeader className="shrink-0 pr-8">
-          <div className="flex items-center gap-3">
-            <NexpicLogo className="h-7" />
-            <DialogTitle className="text-slate-900">QR code</DialogTitle>
-          </div>
+          <DialogTitle className="text-slate-900">QR code</DialogTitle>
           <DialogDescription className="text-slate-600">
             Pick a design and color, then download the card for print or share.
           </DialogDescription>
@@ -233,14 +227,8 @@ export default function FlipbookQrDialog({ flipbook, open, onOpenChange }) {
                         : "border-stone-300 bg-white text-slate-700 hover:bg-stone-50"
                     )}
                   >
-                    <span className="mb-1 flex items-center gap-1.5">
-                      <NexpicLogo
-                        plate={active}
-                        className="h-3.5"
-                      />
-                      <span className="text-xs font-semibold whitespace-nowrap">
-                        {item.label}
-                      </span>
+                    <span className="text-xs font-semibold whitespace-nowrap">
+                      {item.label}
                     </span>
                     <span
                       className={cn(
@@ -270,7 +258,6 @@ export default function FlipbookQrDialog({ flipbook, open, onOpenChange }) {
                         : "border-stone-300 bg-white text-slate-600 hover:bg-stone-50"
                     )}
                   >
-                    <NexpicLogo plate={active} className="h-3.5" />
                     <span
                       className="size-2.5 rounded-full ring-1 ring-black/10"
                       style={{ backgroundColor: item.swatch }}
