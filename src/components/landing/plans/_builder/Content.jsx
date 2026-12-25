@@ -27,6 +27,15 @@ function formatPrice(value) {
   });
 }
 
+function compareOffer(plan) {
+  const price = Number(plan.price);
+  const compare = Number(plan.compare_at_price);
+  if (!Number.isFinite(price) || !Number.isFinite(compare) || compare <= price) {
+    return null;
+  }
+  return { compare, save: compare - price };
+}
+
 const CARD_ACCENTS = [
   {
     bar: "from-sky-400 via-cyan-400 to-sky-500",
@@ -162,6 +171,7 @@ export default function Content({ plans = [], isDark = false }) {
               const days = Number(plan.validity_days) || 0;
               const features = Array.isArray(plan.features) ? plan.features : [];
               const accent = CARD_ACCENTS[index % CARD_ACCENTS.length];
+              const offer = compareOffer(plan);
 
               return (
                 <MotionCard
@@ -195,23 +205,40 @@ export default function Content({ plans = [], isDark = false }) {
                       {plan.name || "Plan"}
                     </h3>
 
-                    <div className="mt-3 flex items-end gap-1">
-                      <span
-                        className={cn(
-                          "mb-1 text-lg font-medium",
-                          isDark ? "text-slate-400" : "text-slate-400"
-                        )}
-                      >
-                        ₹
-                      </span>
-                      <span
-                        className={cn(
-                          "font-heading text-5xl leading-none tracking-tight",
-                          isDark ? "text-white" : "text-slate-950"
-                        )}
-                      >
-                        {formatPrice(plan.price)}
-                      </span>
+                    <div className="mt-3">
+                      <div className="flex items-end gap-1">
+                        <span
+                          className={cn(
+                            "mb-1 text-lg font-medium",
+                            isDark ? "text-slate-400" : "text-slate-400"
+                          )}
+                        >
+                          ₹
+                        </span>
+                        <span
+                          className={cn(
+                            "font-heading text-5xl leading-none tracking-tight",
+                            isDark ? "text-white" : "text-slate-950"
+                          )}
+                        >
+                          {formatPrice(plan.price)}
+                        </span>
+                      </div>
+                      {offer ? (
+                        <div className="mt-2 flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "text-sm font-medium line-through",
+                              isDark ? "text-slate-400" : "text-slate-500"
+                            )}
+                          >
+                            ₹{formatPrice(offer.compare)}
+                          </span>
+                          <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white">
+                            Save ₹{formatPrice(offer.save)}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="mt-4 grid grid-cols-2 gap-2">
