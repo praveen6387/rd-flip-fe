@@ -16,6 +16,8 @@ const SLOTS = [
   { key: "middle", title: "Inner sheet", hint: "Pages inside the book", single: false },
 ];
 
+// # test
+
 function isSingleSlot(zone) {
   return SLOTS.find((slot) => slot.key === zone)?.single;
 }
