@@ -16,9 +16,9 @@ export default function SidebarBrand({
     >
       <div
         className={cn(
-          "flex h-full min-w-0 flex-1 items-center overflow-hidden pl-[18px]",
-          compactCloseSpace && "pr-14",
-          edgeToggle && !collapsed && "pr-14"
+          "flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden",
+          compactCloseSpace && "pr-12",
+          edgeToggle && !collapsed && "pr-11"
         )}
       >
         <BrandMark light compact={collapsed} />

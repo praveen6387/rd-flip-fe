@@ -11,6 +11,7 @@ import GalleryLightbox from "../Gallery/Lightbox";
 import NexpicCanvas from "../_builder/NexpicCanvas";
 import GoogleTranslate from "@/components/GoogleTranslate";
 import ViewerSocialLinks from "@/components/flipbook-view/_builder/ViewerSocialLinks";
+import BrandMark from "@/lib/_builder/BrandMark";
 
 function projectFrom(album) {
   const rules = album?.rules || {};
@@ -183,9 +184,9 @@ function DeadlineClosed({ album, access, token, onUpdated }) {
   return (
     <NexpicCanvas className="grid min-h-screen place-items-center px-4 text-stone-900">
       <div className="w-full max-w-md rounded-[1.75rem] border border-[#ead8c8] bg-white/90 p-8 text-center shadow-[0_24px_60px_-28px_rgba(120,72,48,0.45)]">
-        {/* Native img keeps the public logo path simple on this client page. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo/nex-pic-logo.jpeg" alt="Nexpic" className="mx-auto h-9 w-auto object-contain mix-blend-multiply" />
+        <div className="flex justify-center">
+          <BrandMark className="h-9 md:h-9" />
+        </div>
         <p className="mt-5 text-[11px] font-semibold tracking-[0.28em] text-[#b4336a] uppercase">Couple</p>
         <h1 className="mt-1 font-heading text-3xl font-semibold text-[#3c2922]">{album.folderName}</h1>
         {album.studio?.studioName ? <p className="mt-2 text-sm text-stone-500">{album.studio.studioName}</p> : null}
@@ -522,9 +523,9 @@ export default function ClientSelection({ token }) {
           <GoogleTranslate appearance="dark" />
         </div>
         <form onSubmit={unlock} className="w-full max-w-md rounded-[1.75rem] border border-white/15 bg-[#fffaf6] p-8 text-center shadow-[0_30px_80px_-28px_rgba(0,0,0,0.55)]">
-          {/* Native img keeps the public logo path simple on this client page. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo/nex-pic-logo.jpeg" alt="Nexpic" className="mx-auto h-10 w-auto object-contain mix-blend-multiply" />
+          <div className="flex justify-center">
+            <BrandMark className="h-10 md:h-10" />
+          </div>
           <div className="mx-auto mt-5 mb-4 grid size-14 place-items-center rounded-2xl border border-[#ead8c8] bg-[#fff4ea] text-[#8f6834]"><KeyRound className="size-7" /></div>
           {studioName ? <p className="mb-1 text-sm font-semibold tracking-wide text-[#8f6834]">{studioName}</p> : null}
           <h1 className="font-heading text-3xl font-semibold text-[#3c2922]">Private photo selection</h1>
@@ -548,9 +549,7 @@ export default function ClientSelection({ token }) {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_8%_0%,rgba(251,207,232,0.55),transparent_42%),radial-gradient(circle_at_92%_8%,rgba(253,230,138,0.38),transparent_40%)]" />
         <div className="relative mx-auto flex max-w-[1800px] items-center justify-between gap-3 px-4 py-3 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            {/* Native img keeps the public logo path simple on this client page. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo/nex-pic-logo.jpeg" alt="Nexpic" className="h-8 w-auto object-contain mix-blend-multiply sm:h-9" />
+            <BrandMark className="h-8 sm:h-9 md:h-9" />
             <span className="hidden h-6 w-px bg-[#ead8c8] sm:block" />
             <span className="hidden text-[11px] font-semibold tracking-[0.22em] text-[#9a7040] uppercase sm:inline">Client selection</span>
           </div>

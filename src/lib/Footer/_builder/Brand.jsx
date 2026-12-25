@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandMark from "@/lib/_builder/BrandMark";
 import { sectionHref } from "../../TopHeader/_builder/links";
 
 export default function Brand({ pathname }) {
@@ -8,13 +9,7 @@ export default function Brand({ pathname }) {
       className="inline-flex items-center"
       aria-label="Nexpic"
     >
-      {/* Native img keeps the logo path simple in the footer. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/logo/nex-pic-logo.png"
-        alt="Nexpic"
-        className="h-10 w-auto rounded-md bg-white px-1.5 py-0.5 object-contain"
-      />
+      <BrandMark light className="h-10 md:h-10" />
     </Link>
   );
 }
