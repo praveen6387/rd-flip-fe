@@ -50,7 +50,7 @@ export default function UserMenu({
               : "border-[#d9cfc0]/70 bg-white/50 text-stone-800 backdrop-blur-md hover:bg-white/75"
           )}
         >
-          <span className="flex size-8 items-center justify-center rounded-full bg-linear-to-br from-[#6d3d5c] to-[#8f5678] text-xs font-semibold tracking-wide text-white shadow-inner">
+          <span className="theme-cta flex size-8 items-center justify-center rounded-full text-xs font-semibold tracking-wide text-white shadow-inner">
             {initials}
           </span>
           <span className="hidden max-w-36 truncate text-sm font-semibold tracking-tight sm:inline">
@@ -83,7 +83,7 @@ export default function UserMenu({
               : "bg-linear-to-br from-[#faf5f8] to-[#f3e8ef]"
           )}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-[#6d3d5c] to-[#8f5678] text-xs font-semibold text-white">
+          <span className="theme-cta flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white">
             {initials}
           </span>
           <div className="min-w-0">

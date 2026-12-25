@@ -37,16 +37,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }) {
         const rowBody = (
           <>
             {active && !collapsed ? (
-              <span className="absolute inset-y-2 left-1 w-1 rounded-full bg-linear-to-b from-sky-400 to-rose-400" />
+              <span className="absolute inset-y-2 left-1 w-1 rounded-full bg-linear-to-b from-[#7a2158] via-[#b4336a] to-[#e24b6a]" />
             ) : null}
             <span
               className={cn(
                 "grid size-9 shrink-0 place-items-center rounded-xl transition duration-300",
                 active
-                  ? "bg-linear-to-br from-sky-500/40 to-rose-500/35 text-white shadow-inner"
+                  ? "bg-linear-to-br from-[#7a2158] via-[#b4336a] to-[#e24b6a] text-white shadow-inner"
                   : locked
                     ? "bg-white/6 text-stone-500"
-                    : "bg-white/8 text-stone-300 group-hover:bg-white/12 group-hover:text-sky-200"
+                    : "bg-white/8 text-stone-300 group-hover:bg-white/12 group-hover:text-[#f0b7c8]"
               )}
             >
               <Icon className="size-4" />

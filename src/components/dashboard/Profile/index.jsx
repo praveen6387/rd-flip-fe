@@ -115,7 +115,7 @@ export default function Profile() {
           />
           <div className="relative">
             <div className="flex items-center gap-4">
-              <span className="grid size-20 shrink-0 place-items-center rounded-full bg-linear-to-br from-sky-400 via-indigo-500 to-fuchsia-500 text-3xl font-semibold text-white shadow-lg shadow-indigo-500/30">
+              <span className="theme-cta grid size-20 shrink-0 place-items-center rounded-full text-3xl font-semibold text-white shadow-lg shadow-[#b4336a]/30">
                 {initials}
               </span>
               <div className="min-w-0">
